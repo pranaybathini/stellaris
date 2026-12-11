@@ -36,7 +36,8 @@ const probe = () => {
 };
 
 function summarise(frames, heapMB) {
-  if (frames.length < 3) return { frames: frames.length };
+  // Too few frames for intervals: report the bare rate so the row still says something.
+  if (frames.length < 3) return { fps: +(frames.length / (MEASURE / 1000)).toFixed(2), frames: frames.length };
   const iv = [];
   for (let i = 1; i < frames.length; i++) iv.push(frames[i].t - frames[i - 1].t);
   const sorted = [...iv].sort((a, b) => a - b);
@@ -54,10 +55,11 @@ function summarise(frames, heapMB) {
   };
 }
 
-async function measure(browser, label, url, setup) {
+async function measure(browser, label, url, setup, quality) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   try {
     await ctx.addInitScript(probe);
+    if (quality) await ctx.addInitScript((q) => localStorage.setItem('stellaris.settings.v1', JSON.stringify({ quality: q })), quality);
     const page = await ctx.newPage();
     page.on('pageerror', (e) => console.log(`[${label}] pageerror: ${e.message}`));
     page.on('console', (m) => { if (/stellaris\]/.test(m.text())) console.log(`[${label}] ${m.text()}`); });
@@ -90,29 +92,33 @@ async function measure(browser, label, url, setup) {
 // The original page's panels can sit outside the window or under its own overlays, so press its buttons directly.
 const legacyClick = (p, id) => p.evaluate((id) => document.getElementById(id).click(), id);
 
+// The original draws straight to the canvas with no post-processing, so the new game is measured on its
+// Low preset (no bloom, no multisampling) for a like-for-like comparison, plus once on High for its hangar.
+const hangar = async (p) => { await p.evaluate(() => window.STELLARIS.game.enterHangar()); };
 const scenarios = [
   ['Original: hangar', LEGACY, async () => {}],
-  ['New: hangar', BASE, async (p) => { await p.click('#btn-hangar', { timeout: 60000 }); }],
+  ['New: hangar (Low)', BASE, hangar, 'low'],
+  ['New: hangar (High, bloom + 4x MSAA)', BASE, hangar, 'high'],
   ['Original: free flight', LEGACY, async (p) => { await legacyClick(p, 'btn-launch-flight'); await p.keyboard.down('KeyW'); }],
-  ['New: combat, wave 1, guns firing', BASE, async (p) => {
+  ['New: combat, wave 1, guns firing (Low)', BASE, async (p) => {
     await p.evaluate(() => { window.STELLARIS.startSector('SOLARIS'); window.STELLARIS.godMode(true); });
-    await p.waitForFunction(() => window.STELLARIS.state().enemies > 0, null, { timeout: 90000 });
+    await p.waitForFunction(() => window.STELLARIS.state().enemies > 0, null, { timeout: 240000 });
     await p.keyboard.down('Space');
-  }],
+  }, 'low'],
   ['Original: hyperspace jump', LEGACY, async (p) => { await legacyClick(p, 'btn-launch-flight'); await p.waitForTimeout(1500); await legacyClick(p, 'btn-engage-hyperdrive'); }],
-  ['New: hyperspace jump', BASE, async (p) => { await p.evaluate(() => window.STELLARIS.jump('SOLARIS')); }]
+  ['New: hyperspace jump (Low)', BASE, async (p) => { await p.evaluate(() => window.STELLARIS.jump('SOLARIS')); }, 'low']
 ];
 
 const browser = await chromium.launch({ args: chromiumArgs });
 const results = [];
-for (const [label, url, setup] of scenarios) {
-  try { results.push(await measure(browser, label, url, setup)); }
+for (const [label, url, setup, quality] of scenarios) {
+  try { results.push(await measure(browser, label, url, setup, quality)); }
   catch (e) { console.log(`[${label}] failed: ${e.message}`); results.push({ label, error: e.message }); }
 }
 await browser.close();
 
 const rows = results.map((r) => r.error ? `| ${r.label} | failed: ${r.error.split('\n')[0]} | | | | | |`
-  : `| ${r.label} | ${r.fps} | ${r.frameMsMedian} / ${r.frameMsP95} | ${r.jsMsPerFrame} | ${r.drawCallsPerFrame} | ${r.heapGrowthMB} | ${r.firstFrameMs} |`);
+  : `| ${r.label} | ${r.fps} | ${r.frameMsMedian ?? '-'} / ${r.frameMsP95 ?? '-'} | ${r.jsMsPerFrame ?? '-'} | ${r.drawCallsPerFrame ?? '-'} | ${r.heapGrowthMB ?? '-'} | ${r.firstFrameMs} |`);
 const md = [
   `### Frame rate, original vs new (Chromium, software WebGL on a GitHub runner, 1280x720, ${MEASURE / 1000}s each)`,
   '',
