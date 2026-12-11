@@ -18,7 +18,7 @@ export default defineConfig({
     video: 'off'
   },
   webServer: {
-    command: 'npx vite preview --port 4173 --strictPort --host 127.0.0.1',
+    command: 'npx next start --port 4173 --hostname 127.0.0.1',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: true,
     timeout: 60_000

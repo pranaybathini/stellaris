@@ -6,3 +6,6 @@ playwright-report/
 perf-results.json
 preview.log
 .vercel
+.next/
+next-env.d.ts
+out/

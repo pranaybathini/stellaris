@@ -41,7 +41,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Start preview server
         run: |
-          npx vite preview --port 4173 --strictPort --host 127.0.0.1 > preview.log 2>&1 &
+          npx next start --port 4173 --hostname 127.0.0.1 > preview.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173 > /dev/null && exit 0; sleep 1; done
           cat preview.log; exit 1
       - name: Frame-rate benchmark, original vs new
@@ -61,6 +61,8 @@ jobs:
           out=$(mktemp -d)
           cp shots/*.png "$out"/ 2>/dev/null || true
           cp perf-results.json "$out"/ 2>/dev/null || true
+          # Keep Vercel from trying to build this screenshots-only branch.
+          echo '{"git":{"deploymentEnabled":false}}' > "$out/vercel.json"
           cd "$out"
           git init -q -b ci-screenshots
           git config user.name "github-actions[bot]"
