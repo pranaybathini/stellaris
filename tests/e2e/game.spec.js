@@ -35,6 +35,27 @@ async function boot(page) {
 const waitMode = (page, m) => page.waitForFunction((m) => window.STELLARIS.state().mode === m, m, LONG);
 const waitGame = (page, fn, arg) => page.waitForFunction(fn, arg, LONG);
 
+/**
+ * Click a menu button with a real mouse press at its centre, logging where the browser delivered the events.
+ * Playwright's own click retries while it thinks another element covers the button; this shows what really happens.
+ */
+async function tap(page, sel) {
+  const el = page.locator(sel);
+  await el.waitFor({ state: 'visible', ...LONG });
+  const b = await el.boundingBox();
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  const top = await page.evaluate(([x, y]) => {
+    window.__ev = [];
+    for (const t of ['pointerdown', 'mousedown', 'click']) {
+      addEventListener(t, (e) => window.__ev.push(`${t}:${e.target.id || e.target.className}@${Math.round(e.clientX)},${Math.round(e.clientY)}`), { capture: true, once: true });
+    }
+    const h = document.elementFromPoint(x, y);
+    return h && (h.id || h.className);
+  }, [x, y]);
+  await page.mouse.click(x, y);
+  console.log('tap', sel, 'top:', top, 'events:', await page.evaluate(() => window.__ev.join(' | ')));
+}
+
 const state = (page) => page.evaluate(() => window.STELLARIS.state());
 const mode = async (page) => (await state(page)).mode;
 
@@ -153,7 +174,7 @@ test('losing the ship shows game over and retry restarts the sector', async ({ p
   await page.evaluate(() => { const g = window.STELLARIS.game; g.damagePlayer(10_000, g.player.pos.clone()); });
   await expect(page.locator('#scr-gameover')).toHaveClass(/active/, LONG);
   await shot(page, '11-game-over');
-  await page.click('#go-retry');
+  await tap(page, '#go-retry');
   await waitGame(page, () => { const s = window.STELLARIS.state(); return s.mode === 'combat' && s.player.alive; });
   expect(errors).toEqual([]);
 });
@@ -172,12 +193,12 @@ test('pause menu and settings', async ({ page }) => {
     return JSON.stringify({ rect: [b.left, b.top, b.width, b.height], stack: document.elementsFromPoint(x, y).slice(0, 5).map((e) => e.id || e.className || e.tagName),
       inner: [innerWidth, innerHeight], paused: window.STELLARIS.state().paused });
   }));
-  await page.click('#p-settings');
-  await page.click('#s-quality button[data-q="low"]');
-  await page.click('#s-fps');
-  await page.click('#s-close');
+  await tap(page, '#p-settings');
+  await tap(page, '#s-quality button[data-q="low"]');
+  await tap(page, '#s-fps');
+  await tap(page, '#s-close');
   expect((await state(page)).quality).toBe('low');
-  await page.click('#p-resume');
+  await tap(page, '#p-resume');
   expect((await state(page)).paused).toBe(false);
   await expect(page.locator('#perf')).toBeVisible();
   expect(errors).toEqual([]);
