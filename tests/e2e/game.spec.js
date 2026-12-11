@@ -36,8 +36,9 @@ const waitMode = (page, m) => page.waitForFunction((m) => window.STELLARIS.state
 const waitGame = (page, fn, arg) => page.waitForFunction(fn, arg, LONG);
 
 /**
- * Click a menu button with a real mouse press at its centre, logging where the browser delivered the events.
- * Playwright's own click retries while it thinks another element covers the button; this shows what really happens.
+ * Click a menu button with a real mouse press at its centre and check the press landed on that button.
+ * Under software rendering at about one frame a second, Playwright's own click keeps waiting for a hit-test
+ * check that never settles, although the browser delivers real presses to the button.
  */
 async function tap(page, sel) {
   const el = page.locator(sel);
@@ -53,7 +54,10 @@ async function tap(page, sel) {
     return h && (h.id || h.className);
   }, [x, y]);
   await page.mouse.click(x, y);
-  console.log('tap', sel, 'top:', top, 'events:', await page.evaluate(() => window.__ev.join(' | ')));
+  const events = await page.evaluate(() => window.__ev);
+  expect(events.length, `${sel}: top element ${top}`).toBe(3);
+  const id = await el.evaluate((n) => n.id);
+  if (id) for (const e of events) expect(e.split('@')[0].endsWith(':' + id), e).toBe(true);
 }
 
 const state = (page) => page.evaluate(() => window.STELLARIS.state());
@@ -186,13 +190,6 @@ test('pause menu and settings', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.locator('#scr-pause')).toHaveClass(/active/);
   await shot(page, '14-pause');
-  // Diagnostics for the hit test: what sits at the centre of the Settings button.
-  console.log('pause hit test', await page.evaluate(() => {
-    const b = document.getElementById('p-settings').getBoundingClientRect();
-    const x = b.left + b.width / 2, y = b.top + b.height / 2;
-    return JSON.stringify({ rect: [b.left, b.top, b.width, b.height], stack: document.elementsFromPoint(x, y).slice(0, 5).map((e) => e.id || e.className || e.tagName),
-      inner: [innerWidth, innerHeight], paused: window.STELLARIS.state().paused });
-  }));
   await tap(page, '#p-settings');
   await tap(page, '#s-quality button[data-q="low"]');
   await tap(page, '#s-fps');
