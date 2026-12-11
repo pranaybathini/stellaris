@@ -183,7 +183,7 @@ export class Screens {
 
     const r = combatRatings(cfg);
     $('h-ratings').innerHTML = [['armor', 'ARMOR'], ['firepower', 'FIREPOWER'], ['speed', 'SPEED'], ['agility', 'AGILITY'], ['missiles', 'MISSILES']]
-      .map(([k, n]) => `<div class="rating ${k}"><span>${n}</span><div class="track"><i style="width:${r[k]}%"></i></div><b>${r[k]}</b></div>`).join('');
+      .map(([k, n]) => `<div class="rating r-${k}"><span>${n}</span><div class="track"><i style="width:${r[k]}%"></i></div><b>${r[k]}</b></div>`).join('');
     const s = computeCombatStats(cfg);
     $('h-stats').innerHTML = [
       ['CRUISE SPEED', `${s.maxSpeed} M/S`], ['BOOST SPEED', `${s.boostSpeed} M/S`], ['ACCELERATION', s.accel], ['MANEUVER', s.maneuver],

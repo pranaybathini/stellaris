@@ -103,7 +103,9 @@ export class Game {
     this.assistTarget = null;
 
     this.systemId = this.progress.current;
+    const tSky = performance.now();
     this.sky.load(systemById(this.systemId));
+    this.bootTimes = { skyMs: Math.round(performance.now() - tSky) };
     this.applySun(systemById(this.systemId));
 
     this.stats = { fps: 60, frameMs: 0, drawCalls: 0, frames: 0 };

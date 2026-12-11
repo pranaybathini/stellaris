@@ -49,7 +49,7 @@ export class QualityController {
 }
 
 export const QUALITY_PRESETS = {
-  high:   { bloom: true,  bloomStrength: 0.95, pixelRatioCap: 2,   dust: 1800, particles: 6000 },
-  medium: { bloom: true,  bloomStrength: 0.8,  pixelRatioCap: 1.5, dust: 1200, particles: 4000 },
-  low:    { bloom: false, bloomStrength: 0,    pixelRatioCap: 1,   dust: 700,  particles: 2500 }
+  high:   { bloom: true,  bloomStrength: 0.95, pixelRatioCap: 2,   msaa: 4, dust: 1800, particles: 6000 },
+  medium: { bloom: true,  bloomStrength: 0.8,  pixelRatioCap: 1.5, msaa: 2, dust: 1200, particles: 4000 },
+  low:    { bloom: false, bloomStrength: 0,    pixelRatioCap: 1,   msaa: 0, dust: 700,  particles: 2500 }
 };

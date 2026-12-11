@@ -13,7 +13,7 @@ const MEASURE = Number(process.env.MEASURE_MS || 10000);
 
 // Injected before any page script runs.
 const probe = () => {
-  const P = (window.__perf = { t: -1, js: 0, draws: 0, frames: [], on: false });
+  const P = (window.__perf = { t: -1, js: 0, draws: 0, frames: [], on: false, first: 0 });
   const raf = window.requestAnimationFrame.bind(window);
   const flush = (t) => {
     if (P.t >= 0 && P.on) P.frames.push({ t: P.t, js: P.js, draws: P.draws });
@@ -22,6 +22,7 @@ const probe = () => {
   window.requestAnimationFrame = (cb) => raf((t) => {
     if (t !== P.t) flush(t);
     const s = performance.now();
+    if (!P.first) P.first = s;
     try { cb(t); } finally { P.js += performance.now() - s; }
   });
   for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
@@ -55,32 +56,44 @@ function summarise(frames, heapMB) {
 
 async function measure(browser, label, url, setup) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
-  await ctx.addInitScript(probe);
-  const page = await ctx.newPage();
-  page.on('pageerror', (e) => console.log(`[${label}] pageerror: ${e.message}`));
-  await page.goto(url);
-  await page.waitForTimeout(1500);
-  await setup(page);
-  await page.waitForTimeout(WARMUP);
-  const heap0 = await page.evaluate(() => (performance.memory ? performance.memory.usedJSHeapSize : 0));
-  await page.evaluate(() => { window.__perf.frames = []; window.__perf.on = true; });
-  await page.waitForTimeout(MEASURE);
-  const frames = await page.evaluate(() => { window.__perf.on = false; return window.__perf.frames; });
-  const heap1 = await page.evaluate(() => (performance.memory ? performance.memory.usedJSHeapSize : 0));
-  const extra = await page.evaluate(() => (window.STELLARIS ? { resolutionScale: window.STELLARIS.state().resolutionScale, mode: window.STELLARIS.state().mode } : {}));
-  await ctx.close();
-  const r = { label, ...summarise(frames, +((heap1 - heap0) / 1048576).toFixed(1)), ...extra };
-  console.log(JSON.stringify(r));
-  return r;
+  try {
+    await ctx.addInitScript(probe);
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => console.log(`[${label}] pageerror: ${e.message}`));
+    page.on('console', (m) => { if (/stellaris\]/.test(m.text())) console.log(`[${label}] ${m.text()}`); });
+    // Scripts run before the load event, so wait for frames instead of 'load'.
+    await page.goto(url, { waitUntil: 'commit', timeout: 60000 });
+    await page.waitForFunction(() => window.__perf && window.__perf.first > 0, null, { timeout: 120000 });
+    const firstFrameMs = Math.round(await page.evaluate(() => window.__perf.first));
+    await page.waitForTimeout(1500);
+    await setup(page);
+    await page.waitForTimeout(WARMUP);
+    const heap0 = await page.evaluate(() => (performance.memory ? performance.memory.usedJSHeapSize : 0));
+    await page.evaluate(() => { window.__perf.frames = []; window.__perf.on = true; });
+    await page.waitForTimeout(MEASURE);
+    const frames = await page.evaluate(() => { window.__perf.on = false; return window.__perf.frames; });
+    const heap1 = await page.evaluate(() => (performance.memory ? performance.memory.usedJSHeapSize : 0));
+    const extra = await page.evaluate(() => {
+      const S = window.STELLARIS;
+      if (!S || typeof S.state !== 'function') return {};
+      const st = S.state();
+      return { resolutionScale: st.resolutionScale, mode: st.mode, enemies: st.enemies, skyBakeMs: S.game.bootTimes.skyMs };
+    });
+    const r = { label, firstFrameMs, ...summarise(frames, +((heap1 - heap0) / 1048576).toFixed(1)), ...extra };
+    console.log(JSON.stringify(r));
+    return r;
+  } finally {
+    await ctx.close();
+  }
 }
 
 const scenarios = [
   ['Original: hangar', LEGACY, async () => {}],
-  ['New: hangar', BASE, async (p) => { await p.click('#btn-hangar'); }],
+  ['New: hangar', BASE, async (p) => { await p.click('#btn-hangar', { timeout: 60000 }); }],
   ['Original: free flight', LEGACY, async (p) => { await p.click('#btn-launch-flight'); await p.keyboard.down('KeyW'); }],
   ['New: combat, wave 1, guns firing', BASE, async (p) => {
     await p.evaluate(() => { window.STELLARIS.startSector('SOLARIS'); window.STELLARIS.godMode(true); });
-    await p.waitForFunction(() => window.STELLARIS.state().enemies > 0, null, { timeout: 15000 });
+    await p.waitForFunction(() => window.STELLARIS.state().enemies > 0, null, { timeout: 90000 });
     await p.keyboard.down('Space');
   }],
   ['Original: hyperspace jump', LEGACY, async (p) => { await p.click('#btn-launch-flight'); await p.waitForTimeout(500); await p.click('#btn-engage-hyperdrive'); }],
@@ -95,13 +108,13 @@ for (const [label, url, setup] of scenarios) {
 }
 await browser.close();
 
-const rows = results.map((r) => r.error ? `| ${r.label} | failed: ${r.error.split('\n')[0]} | | | | |`
-  : `| ${r.label} | ${r.fps} | ${r.frameMsMedian} / ${r.frameMsP95} | ${r.jsMsPerFrame} | ${r.drawCallsPerFrame} | ${r.heapGrowthMB} |`);
+const rows = results.map((r) => r.error ? `| ${r.label} | failed: ${r.error.split('\n')[0]} | | | | | |`
+  : `| ${r.label} | ${r.fps} | ${r.frameMsMedian} / ${r.frameMsP95} | ${r.jsMsPerFrame} | ${r.drawCallsPerFrame} | ${r.heapGrowthMB} | ${r.firstFrameMs} |`);
 const md = [
   `### Frame rate, original vs new (Chromium, software WebGL on a GitHub runner, 1280x720, ${MEASURE / 1000}s each)`,
   '',
-  '| Scenario | FPS | Frame ms (median / p95) | JS ms per frame | Draw calls per frame | Heap growth MB |',
-  '|---|---|---|---|---|---|',
+  '| Scenario | FPS | Frame ms (median / p95) | JS ms per frame | Draw calls per frame | Heap growth MB | First frame ms |',
+  '|---|---|---|---|---|---|---|',
   ...rows,
   '',
   'Runners have no GPU, so absolute FPS is far below a real machine. JS time and draw calls carry over directly.'

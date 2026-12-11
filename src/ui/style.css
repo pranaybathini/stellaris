@@ -85,8 +85,8 @@ input { font: inherit; }
 .rating { display: grid; grid-template-columns: 80px 1fr 28px; align-items: center; gap: 8px; font-family: var(--font-tech); font-size: 10px; color: var(--text-secondary); margin: 5px 0; letter-spacing: 0.1em; }
 .rating .track { height: 5px; background: rgba(255, 255, 255, 0.06); border-radius: 3px; overflow: hidden; }
 .rating .track i { display: block; height: 100%; background: linear-gradient(90deg, var(--cyan), #9ff5ff); transition: width 0.3s; }
-.rating.firepower .track i { background: linear-gradient(90deg, var(--crimson), #ff8aa0); }
-.rating.speed .track i { background: linear-gradient(90deg, var(--amber), #ffe082); }
+.rating.r-firepower .track i { background: linear-gradient(90deg, var(--crimson), #ff8aa0); }
+.rating.r-speed .track i { background: linear-gradient(90deg, var(--amber), #ffe082); }
 .rating b { color: #fff; text-align: right; }
 .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 12px; }
 .tabs button { padding: 8px; font-family: var(--font-tech); font-size: 11px; letter-spacing: 0.16em; border-bottom: 2px solid transparent; color: var(--text-secondary); }

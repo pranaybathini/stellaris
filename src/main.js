@@ -8,9 +8,14 @@ const boot = document.getElementById('boot');
 
 function fail(err) {
   console.error(err);
-  boot.querySelector('.boot-sub').textContent = 'YOUR BROWSER COULD NOT START WEBGL. TRY ANOTHER BROWSER OR ENABLE HARDWARE ACCELERATION.';
+  const sub = boot.querySelector('.boot-sub');
+  sub.style.animation = 'none';
+  const noGL = /webgl|context/i.test(String(err && err.message));
+  sub.textContent = noGL ? 'THIS BROWSER COULD NOT START WEBGL. TURN ON HARDWARE ACCELERATION OR TRY ANOTHER BROWSER.'
+    : 'FLIGHT SYSTEMS FAILED TO START: ' + String(err && err.message || err).toUpperCase().slice(0, 160);
 }
 
+const bootStart = performance.now();
 let game;
 try {
   game = new Game(canvas);
@@ -37,12 +42,15 @@ document.addEventListener('visibilitychange', () => {
 });
 
 game.start();
+const bootMs = Math.round(performance.now() - bootStart);
+console.info(`[stellaris] started in ${bootMs} ms`);
 requestAnimationFrame(() => requestAnimationFrame(() => boot.classList.add('gone')));
 setTimeout(() => boot.remove(), 1200);
 
 // Test and benchmark hooks. Harmless for players.
 window.STELLARIS = {
   game,
+  bootMs,
   state() {
     const p = game.player;
     return {

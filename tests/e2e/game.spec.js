@@ -19,10 +19,21 @@ function watchErrors(page) {
   return errors;
 }
 
+// CI renders in software, so game time runs slower than the wall clock: waits are generous.
+const LONG = { timeout: 120_000 };
+test.setTimeout(300_000);
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => {
+    if (!localStorage.getItem('stellaris.settings.v1')) localStorage.setItem('stellaris.settings.v1', JSON.stringify({ quality: 'medium' }));
+  });
+});
+
 async function boot(page) {
-  await page.goto('/');
-  await page.waitForFunction(() => window.STELLARIS && window.STELLARIS.state().frames > 10, null, { timeout: 30_000 });
+  await page.goto('/', { waitUntil: 'commit' });
+  await page.waitForFunction(() => window.STELLARIS && window.STELLARIS.state().frames > 5, null, LONG);
 }
+const waitMode = (page, m) => page.waitForFunction((m) => window.STELLARIS.state().mode === m, m, LONG);
+const waitGame = (page, fn, arg) => page.waitForFunction(fn, arg, LONG);
 
 const state = (page) => page.evaluate(() => window.STELLARIS.state());
 const mode = async (page) => (await state(page)).mode;
@@ -66,7 +77,7 @@ test('hangar: change class, livery and modules', async ({ page }) => {
   await shot(page, '03-hangar-titan');
   // The build survives a reload.
   await page.reload();
-  await page.waitForFunction(() => window.STELLARIS && window.STELLARIS.game.config.shipClass === 'TITAN');
+  await page.waitForFunction(() => window.STELLARIS && window.STELLARIS.game.config.shipClass === 'TITAN', null, LONG);
   expect(errors).toEqual([]);
 });
 
@@ -81,12 +92,12 @@ test('galaxy map and hyperspace jump into a sector', async ({ page }) => {
   await page.click('#m-jump');
   expect(await mode(page)).toBe('hyper');
   await expect(page.locator('#hyper-banner')).toBeVisible();
-  await page.waitForTimeout(2800);
+  await waitGame(page, () => window.STELLARIS.game.hyperT > 2.8);
   await shot(page, '05-hyper-charge');
-  await page.waitForTimeout(2600);
+  await waitGame(page, () => window.STELLARIS.game.hyperT > 5.6);
   await shot(page, '06-hyper-tunnel');
-  await page.waitForFunction(() => window.STELLARIS.state().mode === 'combat', null, { timeout: 15_000 });
-  await page.waitForTimeout(1200);
+  await waitMode(page, 'combat');
+  await waitGame(page, () => window.STELLARIS.game.elapsed > 1.5);
   await shot(page, '07-sector-arrival');
   expect(errors).toEqual([]);
 });
@@ -97,9 +108,10 @@ test('combat: guns fire, missiles lock, waves clear and the next systems unlock'
   await page.evaluate(() => { window.STELLARIS.startSector('SOLARIS'); window.STELLARIS.godMode(true); });
   await expect(page.locator('#hud')).toBeVisible();
   // First wave arrives after the intro.
-  await page.waitForFunction(() => window.STELLARIS.state().enemies > 0, null, { timeout: 15_000 });
+  await waitGame(page, () => window.STELLARIS.state().enemies > 0);
   await page.keyboard.down('Space');
-  await page.waitForTimeout(2500);
+  await waitGame(page, () => window.STELLARIS.state().shots > 5);
+  await shot(page, '08a-combat-guns');
   await page.keyboard.up('Space');
   let s = await state(page);
   expect(s.shots).toBeGreaterThan(5);
@@ -112,20 +124,19 @@ test('combat: guns fire, missiles lock, waves clear and the next systems unlock'
     e.vel.set(0, 0, 0);
     p.target = e;
     return p.locked;
-  }, null, { timeout: 8_000, polling: 50 });
+  }, null, { timeout: 120_000, polling: 50 });
   await shot(page, '08-combat-lock');
   const before = (await state(page)).player.missiles;
   await page.keyboard.press('KeyF');
-  await page.waitForTimeout(300);
-  expect((await state(page)).player.missiles).toBe(before - 1);
-  await page.waitForTimeout(1200);
+  await waitGame(page, (n) => window.STELLARIS.state().player.missiles === n, before - 1);
+  await waitGame(page, (t) => window.STELLARIS.game.elapsed > t, (await page.evaluate(() => window.STELLARIS.game.elapsed)) + 0.6);
   await shot(page, '09-combat-missile');
   // Clear the remaining waves.
-  for (let i = 0; i < 40 && (await mode(page)) === 'combat'; i++) {
+  for (let i = 0; i < 150 && (await mode(page)) === 'combat'; i++) {
     await page.evaluate(() => window.STELLARIS.killAll());
     await page.waitForTimeout(1000);
   }
-  await expect(page.locator('#scr-debrief')).toHaveClass(/active/, { timeout: 10_000 });
+  await expect(page.locator('#scr-debrief')).toHaveClass(/active/, LONG);
   await shot(page, '10-debrief');
   const progress = await page.evaluate(() => window.STELLARIS.game.progress);
   expect(progress.cleared.SOLARIS).toBeTruthy();
@@ -139,12 +150,11 @@ test('losing the ship shows game over and retry restarts the sector', async ({ p
   const errors = watchErrors(page);
   await boot(page);
   await page.evaluate(() => window.STELLARIS.startSector('SOLARIS'));
-  await page.waitForTimeout(1000);
   await page.evaluate(() => { const g = window.STELLARIS.game; g.damagePlayer(10_000, g.player.pos.clone()); });
-  await expect(page.locator('#scr-gameover')).toHaveClass(/active/, { timeout: 6_000 });
+  await expect(page.locator('#scr-gameover')).toHaveClass(/active/, LONG);
   await shot(page, '11-game-over');
   await page.click('#go-retry');
-  await page.waitForFunction(() => { const s = window.STELLARIS.state(); return s.mode === 'combat' && s.player.alive; });
+  await waitGame(page, () => { const s = window.STELLARIS.state(); return s.mode === 'combat' && s.player.alive; });
   expect(errors).toEqual([]);
 });
 
@@ -152,7 +162,6 @@ test('pause menu and settings', async ({ page }) => {
   const errors = watchErrors(page);
   await boot(page);
   await page.evaluate(() => window.STELLARIS.startSector('SOLARIS'));
-  await page.waitForTimeout(800);
   await page.keyboard.press('Escape');
   await expect(page.locator('#scr-pause')).toHaveClass(/active/);
   await page.click('#p-settings');
@@ -174,7 +183,8 @@ test('phone layout shows touch controls', async ({ browser }) => {
   await shot(page, '12-phone-title');
   await page.evaluate(() => window.STELLARIS.startSector('SOLARIS'));
   await expect(page.locator('#touch')).toBeVisible();
-  await page.waitForTimeout(4500);
+  await waitGame(page, () => window.STELLARIS.state().enemies > 0);
+  await page.waitForTimeout(3000);
   await shot(page, '13-phone-combat');
   await ctx.close();
   expect(errors).toEqual([]);

@@ -47,6 +47,10 @@ export class Renderer {
     this.preset = QUALITY_PRESETS[this.presetName];
     this.bloom.enabled = this.preset.bloom;
     this.bloom.strength = this.preset.bloomStrength;
+    // Multisampling on the scene target. Changing it needs fresh render targets.
+    for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (rt.samples !== this.preset.msaa) { rt.samples = this.preset.msaa; rt.dispose(); }
+    }
     this.resize();
   }
 
