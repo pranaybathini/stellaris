@@ -1,0 +1,8 @@
+node_modules/
+dist/
+shots/
+test-results/
+playwright-report/
+perf-results.json
+preview.log
+.vercel
