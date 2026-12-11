@@ -49,7 +49,11 @@ export class Input {
     if (this.pointerLocked || !this.target.requestPointerLock) return;
     try {
       const p = this.target.requestPointerLock({ unadjustedMovement: true });
-      if (p && p.catch) p.catch(() => { try { this.target.requestPointerLock(); } catch { /* ignore */ } });
+      if (p && p.catch) p.catch(() => {
+        // Some browsers refuse unadjustedMovement; others refuse any lock without a click. Both are fine:
+        // the next click on the canvas asks again.
+        try { const q = this.target.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch { /* ignore */ }
+      });
     } catch { /* not allowed right now */ }
   }
 

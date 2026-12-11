@@ -164,6 +164,14 @@ test('pause menu and settings', async ({ page }) => {
   await page.evaluate(() => window.STELLARIS.startSector('SOLARIS'));
   await page.keyboard.press('Escape');
   await expect(page.locator('#scr-pause')).toHaveClass(/active/);
+  await shot(page, '14-pause');
+  // Diagnostics for the hit test: what sits at the centre of the Settings button.
+  console.log('pause hit test', await page.evaluate(() => {
+    const b = document.getElementById('p-settings').getBoundingClientRect();
+    const x = b.left + b.width / 2, y = b.top + b.height / 2;
+    return JSON.stringify({ rect: [b.left, b.top, b.width, b.height], stack: document.elementsFromPoint(x, y).slice(0, 5).map((e) => e.id || e.className || e.tagName),
+      inner: [innerWidth, innerHeight], paused: window.STELLARIS.state().paused });
+  }));
   await page.click('#p-settings');
   await page.click('#s-quality button[data-q="low"]');
   await page.click('#s-fps');

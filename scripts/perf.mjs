@@ -87,16 +87,19 @@ async function measure(browser, label, url, setup) {
   }
 }
 
+// The original page's panels can sit outside the window or under its own overlays, so press its buttons directly.
+const legacyClick = (p, id) => p.evaluate((id) => document.getElementById(id).click(), id);
+
 const scenarios = [
   ['Original: hangar', LEGACY, async () => {}],
   ['New: hangar', BASE, async (p) => { await p.click('#btn-hangar', { timeout: 60000 }); }],
-  ['Original: free flight', LEGACY, async (p) => { await p.click('#btn-launch-flight'); await p.keyboard.down('KeyW'); }],
+  ['Original: free flight', LEGACY, async (p) => { await legacyClick(p, 'btn-launch-flight'); await p.keyboard.down('KeyW'); }],
   ['New: combat, wave 1, guns firing', BASE, async (p) => {
     await p.evaluate(() => { window.STELLARIS.startSector('SOLARIS'); window.STELLARIS.godMode(true); });
     await p.waitForFunction(() => window.STELLARIS.state().enemies > 0, null, { timeout: 90000 });
     await p.keyboard.down('Space');
   }],
-  ['Original: hyperspace jump', LEGACY, async (p) => { await p.click('#btn-launch-flight'); await p.waitForTimeout(500); await p.click('#btn-engage-hyperdrive'); }],
+  ['Original: hyperspace jump', LEGACY, async (p) => { await legacyClick(p, 'btn-launch-flight'); await p.waitForTimeout(1500); await legacyClick(p, 'btn-engage-hyperdrive'); }],
   ['New: hyperspace jump', BASE, async (p) => { await p.evaluate(() => window.STELLARIS.jump('SOLARIS')); }]
 ];
 

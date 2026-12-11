@@ -5,6 +5,15 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      grep:
+        description: Only run browser tests whose title matches
+        required: false
+        default: ''
+      perf:
+        description: Run the frame-rate benchmark
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -16,7 +25,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,9 +45,12 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173 > /dev/null && exit 0; sleep 1; done
           cat preview.log; exit 1
       - name: Frame-rate benchmark, original vs new
+        if: github.event_name != 'workflow_dispatch' || inputs.perf
         run: node scripts/perf.mjs
       - name: Browser tests
-        run: npx playwright test
+        env:
+          GREP: ${{ inputs.grep }}
+        run: npx playwright test ${GREP:+--grep "$GREP"}
       # Screenshots go to a branch instead of artifact storage, so CI does not depend on the artifact quota.
       - name: Publish screenshots
         if: always() && github.event_name != 'pull_request'

@@ -59,7 +59,7 @@ export class Game {
     this.cameraMode = 'chase';
     this.settings = loadJSON(SETTINGS_KEY, { audio: true, quality: 'auto', sensitivity: 1, invertY: false });
     this.audio.enabled = this.settings.audio;
-    if (this.settings.quality !== 'auto') { this.r.setPreset(this.settings.quality); this.r.quality.enabled = false; }
+    if (this.settings.quality !== 'auto') { this.r.setPreset(this.settings.quality); this.r.quality.enabled = false; this.r.autoPreset = false; }
     this.input.sensitivity = this.settings.sensitivity;
 
     this.progress = loadProgress();
@@ -133,8 +133,8 @@ export class Game {
   setQuality(q) {
     this.settings.quality = q;
     this.saveSettings();
-    if (q === 'auto') { this.r.quality.enabled = true; this.r.setPreset('high'); }
-    else { this.r.quality.enabled = false; this.r.quality.scale = 1; this.r.setPreset(q); }
+    if (q === 'auto') { this.r.quality.enabled = true; this.r.autoPreset = true; this.r.setPreset('high'); }
+    else { this.r.quality.enabled = false; this.r.autoPreset = false; this.r.quality.scale = 1; this.r.setPreset(q); }
   }
 
   setAudio(on) { this.settings.audio = on; this.audio.setEnabled(on); this.saveSettings(); }
@@ -490,6 +490,11 @@ export class Game {
         _q.copy(p.quat).multiply(new THREE.Quaternion().setFromAxisAngle(_w.set(0, 0, -1), -p.visualRoll * 0.35));
         this.camQuat.slerp(_q, 1 - Math.exp(-dt * 7));
       }
+    } else {
+      // Ship destroyed: pull back from the wreck so the blast reads as an explosion, not a white screen.
+      _v.copy(this.camPos).sub(p.pos);
+      const d = _v.length();
+      if (d < 70) this.camPos.addScaledVector(_v.normalize(), dt * (90 - d));
     }
     cam.position.copy(this.camPos);
     cam.quaternion.copy(this.camQuat);

@@ -139,6 +139,14 @@ describe('adaptive quality', () => {
     expect(q.scale).toBeGreaterThan(low);
   });
 
+  it('reports the floor when the lowest resolution is still too slow', () => {
+    const q = new QualityController({ targetFps: 60, settleFrames: 10 });
+    const results = [];
+    for (let i = 0; i < 600; i++) results.push(q.sample(60));
+    expect(q.scale).toBe(q.minScale);
+    expect(results).toContain('floor');
+  });
+
   it('ignores a single hitch', () => {
     const q = new QualityController({ targetFps: 60, settleFrames: 10 });
     for (let i = 0; i < 100; i++) q.sample(16);

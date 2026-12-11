@@ -23,6 +23,7 @@ export class Renderer {
     this.camera = new THREE.PerspectiveCamera(65, 1, 0.1, 6000);
 
     this.presetName = 'high';
+    this.autoPreset = true;
     this.preset = QUALITY_PRESETS.high;
     this.quality = new QualityController();
     this.width = 1; this.height = 1;
@@ -73,7 +74,19 @@ export class Renderer {
 
   /** Feed the frame time to the adaptive resolution controller. */
   sampleFrame(ms) {
-    if (this.quality.sample(ms)) this.resize();
+    const r = this.quality.sample(ms);
+    if (r === 'floor') this.stepDown();
+    else if (r) this.resize();
+  }
+
+  /** In auto quality, a machine that is slow even at the lowest resolution gets a cheaper preset. */
+  stepDown() {
+    if (!this.autoPreset) return;
+    const order = ['high', 'medium', 'low'];
+    const i = order.indexOf(this.presetName);
+    if (i < 0 || i >= order.length - 1) return;
+    this.quality.scale = Math.min(this.quality.maxScale, 0.85);
+    this.setPreset(order[i + 1]);
   }
 
   render() {

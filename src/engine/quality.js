@@ -16,7 +16,7 @@ export class QualityController {
     this.enabled = true;
   }
 
-  /** Feed one frame time in ms. Returns true when the scale changed. */
+  /** Feed one frame time in ms. Returns true when the scale changed, 'floor' when it cannot drop further. */
   sample(ms) {
     if (!this.enabled) return false;
     // Ignore hitches from tab switches and GC so a single spike never drops resolution.
@@ -28,10 +28,14 @@ export class QualityController {
     else if (this.avg < this.budget * 0.8) { this.fastFrames++; this.slowFrames = 0; }
     else { this.slowFrames = 0; this.fastFrames = 0; }
 
-    if (this.slowFrames > this.settleFrames && this.scale > this.minScale) {
-      this.scale = Math.max(this.minScale, +(this.scale - this.step).toFixed(2));
+    if (this.slowFrames > this.settleFrames) {
       this.slowFrames = 0; this.cooldown = this.settleFrames;
-      return true;
+      if (this.scale > this.minScale) {
+        this.scale = Math.max(this.minScale, +(this.scale - this.step).toFixed(2));
+        return true;
+      }
+      // Already at the lowest resolution and still slow: the caller can drop to a cheaper preset.
+      return 'floor';
     }
     // Climbing back up is slower than dropping, to avoid see-sawing.
     if (this.fastFrames > this.settleFrames * 4 && this.scale < this.maxScale) {
