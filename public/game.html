@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="hangar" data-hud-mode="FLIGHT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>STELLARIS — Cinematic Interstellar Flight Simulator</title>
+<meta name="description" content="Fly your own starship through eight star systems: story missions, peaceful hyperspace jumps, planetary landings and 6DOF flight physics.">
+<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/game.css">
+</head>
+<body>
+
+<canvas id="gl-canvas" aria-label="3D view"></canvas>
+<canvas id="hud-canvas" style="display:none;" aria-hidden="true"></canvas>
+<div id="fx-overlay"></div>
+<div id="hyperspace-flash"></div>
+
+<!-- Hyperspace Active Stage Banner -->
+<div id="hyperspace-banner" class="interactive" role="status" aria-live="polite">
+  <div class="hs-stage-title" id="hs-stage-name">STAGE 1 // DESTINATION LOCK</div>
+  <div class="hs-stage-sub" id="hs-stage-desc">ALIGNING QUANTUM VECTOR TO SOLARIS PRIME</div>
+  <div class="hs-progress-track">
+    <div class="hs-progress-fill" id="hs-progress-bar"></div>
+  </div>
+  <div class="hs-row">
+    <span class="hs-timer" id="hs-timer-readout">T-MINUS 04.5s</span>
+    <button class="cta-btn danger small" id="hs-abort-btn">ABORT JUMP <kbd>ESC</kbd></button>
+  </div>
+</div>
+
+<!-- Main UI Root -->
+<div id="ui-root">
+  <!-- Top Command Bar -->
+  <header class="top-bar interactive">
+    <div class="brand-block">
+      <div class="brand-emblem" aria-hidden="true"></div>
+      <div class="brand-text">
+        <div class="brand-title">STELLARIS</div>
+        <div class="brand-sub" id="top-ship-subtitle">USS VANGUARD // NOVA-CLASS</div>
+      </div>
+    </div>
+
+    <nav class="mode-nav" id="mode-nav" aria-label="Screens">
+      <button class="mode-btn active" data-mode="hangar"><span class="mode-num">01</span> HANGAR</button>
+      <button class="mode-btn" data-mode="flight"><span class="mode-num">02</span> FLIGHT</button>
+      <button class="mode-btn" data-mode="hyperspace"><span class="mode-num">03</span> HYPERSPACE</button>
+      <button class="mode-btn" data-mode="galaxy"><span class="mode-num">04</span> GALAXY MAP</button>
+      <button class="mode-btn" data-mode="systems"><span class="mode-num">05</span> SHIP SYSTEMS</button>
+    </nav>
+
+    <div class="top-telemetry">
+      <div class="telemetry-pill">
+        <span class="telemetry-label">SYSTEM</span>
+        <span class="telemetry-val" id="top-current-sys">SOLARIS PRIME</span>
+      </div>
+      <div class="telemetry-pill">
+        <span class="telemetry-label">TARGET</span>
+        <span class="telemetry-val" id="top-target-sys">HELIOS BINARY</span>
+      </div>
+      <button class="icon-btn menu-btn" id="btn-menu" aria-haspopup="true" aria-expanded="false" aria-controls="cmd-menu" title="Menu: HUD, flight options, audio, settings, controls">
+        <span class="menu-glyph" aria-hidden="true"></span> MENU
+      </button>
+    </div>
+  </header>
+
+  <!-- Command menu: rarely used controls, grouped -->
+  <div id="cmd-menu" class="cmd-menu interactive" hidden aria-label="Menu">
+    <div class="menu-section">
+      <div class="menu-h">HUD <kbd>V</kbd></div>
+      <div class="seg" role="radiogroup" aria-label="HUD mode">
+        <button role="radio" aria-checked="false" data-hud="CINEMATIC">CINEMATIC</button>
+        <button role="radio" aria-checked="true" data-hud="FLIGHT">FLIGHT</button>
+        <button role="radio" aria-checked="false" data-hud="SIMULATION">SIM</button>
+      </div>
+      <button class="menu-item" id="btn-toggle-nav" aria-pressed="false">Navigation panel <kbd>N</kbd></button>
+      <button class="menu-item" id="btn-toggle-scanner" aria-pressed="false">Sector scanner</button>
+    </div>
+    <div class="menu-section">
+      <div class="menu-h">FLIGHT</div>
+      <button class="menu-item active" id="btn-toggle-assist">Flight assist <span class="menu-state" id="hud-assist-badge">ASSIST: ON</span> <kbd>L</kbd></button>
+      <button class="menu-item" id="btn-mouse-steer">Mouse aim: off</button>
+      <button class="menu-item" id="btn-return-hangar">Return to hangar</button>
+    </div>
+    <div class="menu-section menu-screens">
+      <div class="menu-h">SCREENS</div>
+      <div class="menu-grid">
+        <button class="menu-item" data-goto="hangar">Hangar</button>
+        <button class="menu-item" data-goto="flight">Flight</button>
+        <button class="menu-item" data-goto="galaxy">Galaxy map</button>
+        <button class="menu-item" data-goto="systems">Ship systems</button>
+      </div>
+    </div>
+    <div class="menu-section">
+      <div class="menu-h">SYSTEM</div>
+      <button class="menu-item active" id="btn-audio-toggle" title="Toggle procedural cockpit audio">Audio: on</button>
+      <button class="menu-item" id="btn-reduced-motion" title="Toggle reduced motion">Motion: full</button>
+      <button class="menu-item" id="btn-touch-hud" aria-pressed="false" title="Toggle on-screen flight joystick">Touch controls: off</button>
+      <button class="menu-item" id="btn-settings">Settings</button>
+      <button class="menu-item" id="btn-help" title="Flight controls and telemetry guide">Controls <kbd>?</kbd></button>
+    </div>
+  </div>
+
+  <!-- Central Mode Workspace -->
+  <main class="workspace-area">
+
+    <!-- 1. HANGAR MODE -->
+    <section class="mode-panel active" id="panel-hangar" aria-label="Hangar">
+      <!-- Left: Ship Selection & Performance Telemetry -->
+      <div class="glass-panel hangar-left interactive drawer drawer-left" id="hangar-fleet" aria-label="Fleet registry">
+        <div class="panel-header">
+          <span class="panel-title">FLEET REGISTRY</span>
+          <span class="panel-badge" id="hangar-class-badge">6 CLASSES</span>
+          <button class="icon-btn drawer-close" data-drawer-close aria-label="Close fleet panel">CLOSE</button>
+        </div>
+
+        <div class="ship-grid" id="ship-class-grid"></div>
+
+        <div class="panel-header">
+          <span class="panel-title">VESSEL IDENTITY</span>
+          <span class="panel-badge" id="saved-status-badge">SYNCED</span>
+        </div>
+        <div class="name-row">
+          <label class="sr-only" for="ship-name-input">Ship name</label>
+          <input type="text" id="ship-name-input" class="text-input" value="ASTRAL VANGUARD" maxlength="24">
+          <button class="icon-btn" id="btn-save-build" title="Save build to local hangar">SAVE</button>
+        </div>
+        <div class="btn-grid-4">
+          <button class="icon-btn" id="btn-randomize-ship">RANDOM</button>
+          <button class="icon-btn" id="btn-duplicate-ship">CLONE</button>
+          <button class="icon-btn" id="btn-restore-ship">UNDO</button>
+          <button class="icon-btn" id="btn-reset-ship">DEFAULT</button>
+        </div>
+
+        <div id="ship-lore-text" class="lore"></div>
+
+        <div class="panel-header">
+          <span class="panel-title">PERFORMANCE</span>
+          <span class="panel-badge" id="ship-mass-badge">MASS 42T</span>
+        </div>
+        <div class="stat-list" id="hangar-stat-list"></div>
+      </div>
+
+      <!-- Center Bottom: Camera Views & Launch Button -->
+      <div class="hangar-center-bottom interactive">
+        <div class="drawer-toggles">
+          <button class="icon-btn" id="btn-drawer-fleet" aria-controls="hangar-fleet" aria-expanded="false">FLEET</button>
+          <button class="icon-btn" id="btn-drawer-config" aria-controls="hangar-config" aria-expanded="false">CONFIGURE</button>
+        </div>
+        <div class="camera-bar" role="toolbar" aria-label="Hangar camera">
+          <button class="icon-btn active" data-cam-preset="orbit">ORBIT</button>
+          <button class="icon-btn" data-cam-preset="front">FRONT</button>
+          <button class="icon-btn" data-cam-preset="side">PROFILE</button>
+          <button class="icon-btn" data-cam-preset="rear">ENGINES</button>
+          <button class="icon-btn" data-cam-preset="top">DORSAL</button>
+          <button class="icon-btn active" id="btn-auto-rotate">AUTO-SPIN</button>
+          <button class="icon-btn active" id="btn-hangar-lights">BAY LIGHTS</button>
+          <button class="icon-btn" id="btn-engine-test">TEST THRUST</button>
+        </div>
+        <div class="launch-row">
+          <button class="cta-btn" id="btn-launch-flight">LAUNCH INTO ORBIT</button>
+          <button class="cta-btn secondary" id="btn-launch-hyperspace">DIRECT HYPERJUMP</button>
+        </div>
+      </div>
+
+      <!-- Right: Deep Modular Customization -->
+      <div class="glass-panel hangar-right interactive drawer drawer-right" id="hangar-config" aria-label="Starship configurator">
+        <div class="panel-header">
+          <span class="panel-title">CONFIGURATOR</span>
+          <span class="panel-badge">LIVE 3D</span>
+          <button class="icon-btn drawer-close" data-drawer-close aria-label="Close configurator">CLOSE</button>
+        </div>
+
+        <div class="sub-tabs" role="tablist">
+          <button class="sub-tab-btn active" data-subtab="hull" role="tab">HULL</button>
+          <button class="sub-tab-btn" data-subtab="paint" role="tab">PAINT</button>
+          <button class="sub-tab-btn" data-subtab="engines" role="tab">ENGINES</button>
+          <button class="sub-tab-btn" data-subtab="saved" role="tab">BUILDS</button>
+        </div>
+
+        <!-- Subtab 1: Hull & Geometry -->
+        <div class="config-section active" id="subtab-hull" role="tabpanel">
+          <div class="control-group">
+            <div class="control-label"><span>WING ARCHITECTURE</span><span id="lbl-wing">SWEPT</span></div>
+            <div class="select-grid" id="opt-wing-style"></div>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><span>WINGTIPS</span><span id="lbl-wingtip">WINGLETS</span></div>
+            <div class="select-grid" id="opt-wingtip-style"></div>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><span>FUSELAGE ARMOUR</span><span id="lbl-hull-detail">RIBBED</span></div>
+            <div class="select-grid" id="opt-hull-detail"></div>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><span>STABILISER FINS</span><span id="lbl-fins">TWIN</span></div>
+            <div class="select-grid" id="opt-fin-style"></div>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><span>HARDPOINT MODULE</span><span id="lbl-equip">SENSORS</span></div>
+            <div class="select-grid" id="opt-equip-style"></div>
+          </div>
+        </div>
+
+        <!-- Subtab 2: Paint & Materials -->
+        <div class="config-section" id="subtab-paint" role="tabpanel">
+          <div class="control-group">
+            <div class="control-label"><span>LIVERY PRESETS</span></div>
+            <div class="preset-grid" id="paint-preset-grid"></div>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><span>CUSTOM PALETTE</span></div>
+            <div class="color-pickers-row">
+              <label class="color-Slot"><input type="color" id="col-primary" value="#1e293b"><span>HULL</span></label>
+              <label class="color-Slot"><input type="color" id="col-secondary" value="#0f172a"><span>TRIM</span></label>
+              <label class="color-Slot"><input type="color" id="col-accent" value="#00e5ff"><span>ACCENT</span></label>
+              <label class="color-Slot"><input type="color" id="col-engine" value="#00e5ff"><span>PLASMA</span></label>
+              <label class="color-Slot"><input type="color" id="col-canopy" value="#00b4d8"><span>CANOPY</span></label>
+            </div>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><span>SURFACE FINISH</span></div>
+            <div class="select-grid" id="opt-material-finish"></div>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><span>DECAL PATTERN</span></div>
+            <div class="select-grid" id="opt-decal-style"></div>
+          </div>
+        </div>
+
+        <!-- Subtab 3: Engines & Propulsion -->
+        <div class="config-section" id="subtab-engines" role="tabpanel">
+          <div class="control-group">
+            <div class="control-label"><span>THRUSTER ARRAY</span></div>
+            <div class="select-grid" id="opt-engine-type"></div>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><span>EXHAUST PLUME</span></div>
+            <div class="select-grid" id="opt-exhaust-type"></div>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><span>EMISSION SPECTRUM</span></div>
+            <div class="select-grid" id="opt-emission-color"></div>
+          </div>
+        </div>
+
+        <!-- Subtab 4: Saved Fleet Configurations -->
+        <div class="config-section" id="subtab-saved" role="tabpanel">
+          <div class="control-label"><span>SAVED BUILDS (THIS DEVICE)</span></div>
+          <div id="saved-builds-list" class="card-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. FLIGHT MODE -->
+    <section class="mode-panel" id="panel-flight" aria-label="Flight">
+      <!-- Shown only while no flight simulation publishes state.flight (legacy readouts written by the loop) -->
+      <div class="flight-center-top legacy-only">
+        <div class="legacy-strip">
+          <span>HDG <strong id="hud-hdg">000°</strong></span>
+          <span>PITCH <strong id="hud-pitch">+00°</strong></span>
+          <span>VEL <strong id="hud-speed">240</strong> <small>m/s</small></span>
+          <span>NEAREST <strong id="hud-nearest-dist">14.2 km</strong></span>
+        </div>
+      </div>
+
+      <!-- Legacy status bars (written by the loop); replaced by #hud-sys when the flight simulation is live -->
+      <div class="flight-hud-left legacy-only interactive" aria-label="Ship status">
+        <div class="stat-row">
+          <div class="stat-label-row"><span>THROTTLE</span><span class="stat-val" id="hud-throttle-pct">35%</span></div>
+          <div class="stat-bar-track"><div class="stat-bar-fill" id="hud-throttle-bar" style="width:35%;"></div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-label-row"><span>CAPACITOR</span><span class="stat-val" id="hud-boost-pct">100%</span></div>
+          <div class="stat-bar-track"><div class="stat-bar-fill caution" id="hud-boost-bar" style="width:100%;"></div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-label-row"><span>HULL</span><span class="stat-val" id="hud-hull-pct">100%</span></div>
+          <div class="stat-bar-track"><div class="stat-bar-fill safe" id="hud-hull-bar" style="width:100%;"></div></div>
+        </div>
+      </div>
+
+      <!-- Flight quick actions (missions.js inserts MISSIONS [M] first) -->
+      <div class="flight-center-bottom interactive" role="toolbar" aria-label="Flight actions">
+        <button class="icon-btn" id="btn-cycle-camera">CAMERA: CHASE [C]</button>
+        <button class="cta-btn small" id="btn-engage-hyperdrive">ENGAGE HYPERDRIVE [H]</button>
+        <button class="icon-btn flight-menu-btn" data-open-menu aria-controls="cmd-menu">MENU</button>
+      </div>
+
+      <!-- Sector scanner: hidden in flight, opened from the menu -->
+      <div class="glass-panel flight-hud-right interactive" id="sector-scanner" aria-label="Sector scanner">
+        <div class="panel-header">
+          <span class="panel-title">SECTOR SCANNER</span>
+          <span class="panel-badge" id="hud-sector-class">CLASS O</span>
+        </div>
+        <div class="body-text" id="hud-sector-desc"></div>
+        <div id="hud-celestial-list" class="card-list tight"></div>
+      </div>
+    </section>
+
+    <!-- 3. HYPERSPACE MODE (Dedicated Jump Command & Stage Monitor) -->
+    <section class="mode-panel" id="panel-hyperspace" aria-label="Hyperspace">
+      <div class="glass-panel interactive hs-panel">
+        <div class="panel-header">
+          <span class="panel-title">HYPERDRIVE</span>
+          <span class="panel-badge" id="hs-panel-state">READY</span>
+        </div>
+        <p class="body-text">Multi-stage continuum drive. The jump runs through eight stages, from destination lock to arrival.</p>
+        <div class="control-group">
+          <label class="control-label" for="hs-dest-select"><span>DESTINATION</span></label>
+          <select id="hs-dest-select" class="select-input"></select>
+        </div>
+        <div id="hs-stage-checklist" class="checklist"></div>
+        <button class="cta-btn" id="btn-hs-panel-engage">INITIATE JUMP</button>
+      </div>
+    </section>
+
+    <!-- 4. GALAXY NAVIGATION & STAR MAP -->
+    <section class="mode-panel" id="panel-galaxy" aria-label="Galaxy map">
+      <div class="galaxy-container interactive">
+        <div class="galaxy-map-viewport">
+          <canvas id="galaxy-canvas" aria-label="Star map: click a system to select it as the jump target"></canvas>
+          <div class="map-caption">
+            <div class="map-title">SECTOR 09</div>
+            <div>Click a star system to inspect it and lock the jump route.</div>
+          </div>
+        </div>
+        <div class="glass-panel galaxy-details">
+          <div class="panel-header">
+            <span class="panel-title">SYSTEM</span>
+            <span class="panel-badge" id="gal-sys-code">SYS-01</span>
+          </div>
+          <div class="screen-title" id="gal-sys-name">SOLARIS PRIME</div>
+          <div class="mono-sub" id="gal-sys-star">CLASS O BLUE HYPERGIANT</div>
+          <p class="body-text" id="gal-sys-desc"></p>
+
+          <div class="stat-list">
+            <div class="stat-label-row"><span>COORDINATES</span><span class="stat-val" id="gal-sys-coords">[+142.4, -018.9, +064.1]</span></div>
+            <div class="stat-label-row"><span>JUMP DISTANCE</span><span class="stat-val" id="gal-sys-dist">18.4 LIGHT YEARS</span></div>
+            <div class="stat-label-row"><span>CHARGE TIME</span><span class="stat-val" id="gal-sys-charge">4.2 SECONDS</span></div>
+          </div>
+
+          <div class="panel-header">
+            <span class="panel-title">ORBITAL BODIES</span>
+          </div>
+          <div id="gal-bodies-list" class="card-list"></div>
+
+          <div class="galaxy-actions">
+            <button class="cta-btn" id="btn-gal-jump">LOCK &amp; ENGAGE HYPERDRIVE</button>
+            <button class="icon-btn" id="btn-gal-instant">PLOT ROUTE ONLY</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. SHIP SYSTEMS & ENGINEERING -->
+    <section class="mode-panel" id="panel-systems" aria-label="Ship systems">
+      <div class="glass-panel systems-left interactive">
+        <div class="panel-header">
+          <span class="panel-title">POWER DISTRIBUTION</span>
+          <span class="panel-badge" id="sys-reactor-output">2/2/2 PIPS</span>
+        </div>
+        <p class="body-text">Six reactor pips shared by engines (thrust), systems (cooling) and aux (shield recharge, or sensor range without a shield). The same distribution as the flight strip and the power keys.</p>
+        <div id="sys-power" class="pwr-list"></div>
+
+        <div class="panel-header">
+          <span class="panel-title">CORE TELEMETRY</span>
+        </div>
+        <div class="stat-list">
+          <div class="stat-label-row"><span>CORE TEMPERATURE</span><span class="stat-val" id="sys-core-temp">1,420 K</span></div>
+          <div class="stat-label-row"><span>SHIELD</span><span class="stat-val" id="sys-shield-freq">--</span></div>
+          <div class="stat-label-row"><span>MASS / THRUST</span><span class="stat-val" id="sys-tw-ratio">1 : 4.8</span></div>
+        </div>
+      </div>
+
+      <div class="glass-panel systems-right interactive">
+        <div class="panel-header">
+          <span class="panel-title">MODULES</span>
+          <span class="panel-badge">SELECT TO INSPECT</span>
+        </div>
+        <div id="sys-modules-list" class="card-list"></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Flight instruments (driven by hud.js from state.flight; hidden while no flight simulation is live) -->
+<div id="flight-hud" class="flight-hud off" aria-label="Flight instruments">
+  <div id="hud-spd" class="hud-block hud-left">
+    <div class="hud-label">SPD <span class="hud-tag" id="hud-regime"></span></div>
+    <div class="hud-primary"><span id="hud-spd-val">---</span><span class="hud-unit" id="hud-spd-unit">m/s</span></div>
+    <div class="hud-bar" aria-hidden="true"><i id="hud-thr-bar"></i></div>
+    <div class="hud-sec"><span class="hud-k">THR</span> <span id="hud-thr-val">--</span> <span class="hud-tag" data-lv="caution" id="hud-boost" hidden>&#9650; BOOST</span></div>
+    <div class="hud-chip" id="hud-fa" data-lv="safe">FA ON</div>
+  </div>
+
+  <div id="hud-alt" class="hud-block hud-right">
+    <div class="hud-label" id="hud-alt-label">ALT</div>
+    <div class="hud-primary"><span id="hud-alt-val">---</span><span class="hud-unit" id="hud-alt-unit">m</span></div>
+    <div class="hud-sec"><span class="hud-k">V/S</span> <span id="hud-vs-val">--</span> <span class="hud-unit" id="hud-vs-unit">m/s</span></div>
+    <div class="hud-sec"><span class="hud-k">STOP</span> <span id="hud-stop-val">--</span></div>
+    <div class="hud-sec hud-dim" id="hud-body"></div>
+  </div>
+
+  <div id="hud-warn" class="hud-warn" role="alert" aria-live="assertive"></div>
+
+  <section id="hud-cruise" class="hud-panel hud-cruise" hidden aria-label="Cruise drive">
+    <div class="hud-ph">CRUISE <span id="hud-cr-state"></span></div>
+    <div class="hud-bar ticks" aria-hidden="true"><i id="hud-cr-spool"></i></div>
+    <div class="hud-row"><span class="hud-k">SPOOL</span><span class="hud-v" id="hud-cr-spool-val">--</span></div>
+    <div class="hud-row"><span class="hud-k">SPEED</span><span class="hud-v" data-k="cr-speed">--</span></div>
+    <div class="hud-row"><span class="hud-k">DIST</span><span class="hud-v" data-k="cr-dist">--</span></div>
+    <div class="hud-row"><span class="hud-k">ETA</span><span class="hud-v" data-k="cr-eta">--</span></div>
+    <div class="hud-note" id="hud-cr-reason" hidden></div>
+  </section>
+
+  <div class="hud-ctx-col">
+    <section id="hud-landing" class="hud-panel" hidden aria-label="Landing">
+      <div class="hud-ph">LANDING <span id="hud-ld-pad"></span></div>
+      <div class="hud-row"><span class="hud-k">ALT</span><span class="hud-v" data-k="ld-alt">--</span></div>
+      <div class="hud-row"><span class="hud-k">PAD DIST</span><span class="hud-v" data-k="ld-dist">--</span></div>
+      <div class="hud-row"><span class="hud-k">DESCENT</span><span class="hud-v" data-k="ld-vs">--</span></div>
+      <div class="hud-row"><span class="hud-k">LAT SPD</span><span class="hud-v" data-k="ld-lat">--</span></div>
+      <div class="hud-row"><span class="hud-k">OFFSET</span><span class="hud-v" data-k="ld-off">--</span></div>
+      <div class="hud-row"><span class="hud-k">ALIGN</span><span class="hud-v" data-k="ld-align">--</span></div>
+      <div class="hud-row"><span class="hud-k">GEAR</span><span class="hud-gear" id="hud-ld-gear">--</span></div>
+      <div class="hud-row"><span class="hud-k">CLEARANCE</span><span class="hud-v" data-k="ld-clear">--</span></div>
+    </section>
+    <section id="hud-dock" class="hud-panel" hidden aria-label="Docking">
+      <div class="hud-ph">DOCKING <span id="hud-dk-port"></span></div>
+      <div class="hud-row"><span class="hud-k">DIST</span><span class="hud-v" data-k="dk-dist">--</span></div>
+      <div class="hud-row"><span class="hud-k">CLOSING</span><span class="hud-v" data-k="dk-close">--</span></div>
+      <div class="hud-row"><span class="hud-k">ALIGN</span><span class="hud-v" data-k="dk-align">--</span></div>
+      <div class="hud-row"><span class="hud-k">OFFSET</span><span class="hud-v" data-k="dk-off">--</span></div>
+    </section>
+    <section id="hud-target" class="hud-panel" hidden aria-label="Target">
+      <div class="hud-ph">TARGET <span id="hud-tg-name"></span></div>
+      <div class="hud-row"><span class="hud-k">DIST</span><span class="hud-v" data-k="tg-dist">--</span></div>
+      <div class="hud-row"><span class="hud-k">CLOSING</span><span class="hud-v" data-k="tg-close">--</span></div>
+      <div class="hud-row"><span class="hud-k">CLOSEST</span><span class="hud-v" data-k="tg-cpa">--</span></div>
+      <div class="hud-row"><span class="hud-k">ETA</span><span class="hud-v" data-k="tg-eta">--</span></div>
+    </section>
+  </div>
+
+  <div id="hud-sys" class="hud-sys" aria-label="Ship status">
+    <div class="hud-sysrow" id="hud-hull-row"><span class="hud-k">HULL</span><span class="hud-bar ticks"><i id="hud-hull-fill"></i></span><span class="hud-v" id="hud-hull-val">--</span></div>
+    <div class="hud-sysrow" id="hud-fuel-row"><span class="hud-k">FUEL</span><span class="hud-bar ticks"><i id="hud-fuel-fill"></i></span><span class="hud-v" id="hud-fuel-val">--</span></div>
+    <div class="hud-sysrow" id="hud-heat-row"><span class="hud-k">HEAT</span><span class="hud-bar ticks"><i id="hud-heat-fill"></i></span><span class="hud-v" id="hud-heat-val">--</span></div>
+  </div>
+
+  <section id="hud-sim" class="hud-panel hud-simpanel" aria-label="Simulation instruments">
+    <div class="hud-ph">SYSTEMS</div>
+    <div class="hud-row sim-opt"><span class="hud-k">HDG / PITCH</span><span class="hud-v" data-k="sim-hdg">--</span></div>
+    <div class="hud-row sim-opt"><span class="hud-k" title="Pitch / yaw / roll rates">P/Y/R</span><span class="hud-v" data-k="sim-rates">--</span></div>
+    <div class="hud-row"><span class="hud-k">GRAVITY</span><span class="hud-v" data-k="sim-grav">--</span></div>
+    <div class="hud-row"><span class="hud-k">HOVER TWR</span><span class="hud-v" data-k="sim-twr">--</span></div>
+    <div class="hud-row"><span class="hud-k">MASS</span><span class="hud-v" data-k="sim-mass">--</span></div>
+    <div class="hud-row"><span class="hud-k">MAIN / RETRO</span><span class="hud-v" data-k="sim-thrust">--</span></div>
+    <div class="hud-row"><span class="hud-k">DYN PRESSURE</span><span class="hud-v" data-k="sim-q">--</span></div>
+    <div class="hud-row"><span class="hud-k">HEAT FLUX</span><span class="hud-v" data-k="sim-flux">--</span></div>
+  </section>
+</div>
+
+<!-- Touch / Mobile Flight Controls (input-touch.js): stick left, throttle slider and action buttons right -->
+<div id="touch-controls" aria-label="Touch flight controls">
+  <div class="virtual-stick-zone" id="touch-joystick" role="application" aria-label="Flight stick: drag to pitch and yaw">
+    <div class="virtual-stick-nub" id="touch-nub"></div>
+  </div>
+  <div class="touch-right">
+    <div class="touch-action-cluster">
+      <button class="icon-btn touch-small" id="touch-btn-hyper" aria-label="Engage hyperdrive">HYPER</button>
+      <button class="icon-btn touch-small" id="touch-btn-cam" aria-label="Cycle camera">CAM</button>
+      <button class="icon-btn touch-small" id="touch-btn-gear" aria-label="Landing gear">GEAR</button>
+      <button class="icon-btn touch-big" id="touch-btn-boost" aria-label="Boost (hold)">BOOST</button>
+      <button class="icon-btn touch-big" id="touch-btn-brake" aria-label="Brake (hold)">BRAKE</button>
+    </div>
+    <div class="touch-throttle" id="touch-throttle" role="slider" tabindex="0" aria-label="Throttle" aria-orientation="vertical" aria-valuemin="-25" aria-valuemax="100" aria-valuenow="0">
+      <span class="tt-label" aria-hidden="true">THR</span>
+      <span class="tt-zero" aria-hidden="true"></span>
+      <span class="tt-fill" id="touch-throttle-fill" aria-hidden="true"></span>
+      <span class="tt-thumb" id="touch-throttle-thumb" aria-hidden="true"></span>
+      <span class="tt-val" id="touch-throttle-val" aria-hidden="true">0%</span>
+    </div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div id="settings-modal" class="modal interactive" role="dialog" aria-modal="true" aria-labelledby="settings-title" aria-hidden="true">
+  <div class="modal-box settings-box">
+    <div class="panel-header">
+      <h2 class="screen-title" id="settings-title">SETTINGS</h2>
+      <button class="icon-btn" id="btn-settings-close">CLOSE <kbd>ESC</kbd></button>
+    </div>
+    <div class="settings-grid">
+      <div class="settings-col">
+        <div class="menu-h">DISPLAY</div>
+        <label class="set-row" for="set-hud-mode"><span>HUD mode</span>
+          <select id="set-hud-mode" class="select-input"><option value="CINEMATIC">Cinematic</option><option value="FLIGHT">Flight</option><option value="SIMULATION">Simulation</option></select></label>
+        <label class="set-row" for="set-quality"><span>Graphics quality</span>
+          <select id="set-quality" class="select-input"><option value="AUTO">Auto</option><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="ULTRA">Ultra</option></select></label>
+        <label class="set-row" for="set-ui-scale"><span>Interface scale <output id="set-ui-scale-val">100%</output></span>
+          <input type="range" id="set-ui-scale" min="0.8" max="1.3" step="0.05"></label>
+        <label class="set-row" for="set-colourblind"><span>Colour-blind palette</span>
+          <select id="set-colourblind" class="select-input"><option value="NONE">Standard</option><option value="DEUTAN">Deuteranopia</option><option value="PROTAN">Protanopia</option><option value="TRITAN">Tritanopia</option></select></label>
+        <label class="set-row check" for="set-reduced-motion"><input type="checkbox" id="set-reduced-motion"><span>Reduced motion</span></label>
+        <div class="set-row"><span>Units</span><span class="set-static">Metric (SI)</span></div>
+      </div>
+      <div class="settings-col">
+        <div class="menu-h">AUDIO</div>
+        <label class="set-row" for="set-master"><span>Master volume <output id="set-master-val">80%</output></span>
+          <input type="range" id="set-master" min="0" max="1" step="0.05"></label>
+        <label class="set-row" for="set-music"><span>Music <output id="set-music-val">70%</output></span>
+          <input type="range" id="set-music" min="0" max="1" step="0.05"></label>
+        <label class="set-row" for="set-sfx"><span>Effects <output id="set-sfx-val">100%</output></span>
+          <input type="range" id="set-sfx" min="0" max="1" step="0.05"></label>
+        <div class="menu-h">CONTROLS</div>
+        <label class="set-row" for="set-sensitivity"><span>Mouse sensitivity <output id="set-sensitivity-val">1.00×</output></span>
+          <input type="range" id="set-sensitivity" min="0.2" max="3" step="0.05"></label>
+        <label class="set-row check" for="set-invert-pitch"><input type="checkbox" id="set-invert-pitch"><span>Invert pitch (keys, mouse, sticks)</span></label>
+      </div>
+      <section class="settings-col settings-controls" id="set-controls" aria-label="Controls"></section>
+    </div>
+    <div class="modal-actions">
+      <button class="icon-btn" id="btn-settings-reset">RESET TO DEFAULTS</button>
+    </div>
+  </div>
+</div>
+
+<!-- Controls & Systems Help Modal -->
+<div id="help-modal" class="modal interactive" role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <div class="modal-box">
+    <div class="panel-header">
+      <h2 class="screen-title" id="help-title">FLIGHT MANUAL</h2>
+      <button class="icon-btn" id="btn-close-help">CLOSE <kbd>ESC</kbd></button>
+    </div>
+    <p class="body-text">
+      Pilot your custom starship through deep space, inspect subsystems, plot interstellar routes on the galaxy map and make eight-stage hyperspace jumps. Take story missions from Kestrel Relay: most are peaceful runs, landings and jumps, and only a few call for your lasers. With flight assist off the ship keeps its momentum, gravity pulls near planets, and you can loop and drift.
+    </p>
+    <p class="body-text">The keys below are your current bindings; change them in Settings &gt; Controls.</p>
+    <div class="keybind-grid" id="help-keys"></div>
+    </div>
+  </div>
+</div>
+<!-- The game is native ES modules (see ARCHITECTURE.md). Module scripts are deferred, and deferred
+     scripts run in document order, so missions.js runs after the whole module graph has evaluated. -->
+<script>
+  // Boot guard, part 1: remember errors raised while the game's module graph loads and evaluates.
+  window.__bootErrors = [];
+  addEventListener('error', function (e) { var t = e.target; if (t && t !== window && t.tagName !== 'SCRIPT') return; if (!window.__stellarisBoot) window.__bootErrors.push(e.error || e.message || 'a game script failed to load'); }, true);
+  addEventListener('unhandledrejection', function (e) { if (!window.__stellarisBoot) window.__bootErrors.push(e.reason); });
+</script>
+<script type="module" src="/js/main.js"></script>
+<script type="module">
+  // Boot guard, part 2: module scripts run in document order, so this runs after main.js. If main.js never ran (a module
+  // in its graph failed to load or threw while evaluating), show the diagnostics overlay instead of a black screen.
+  if (!window.__stellarisBoot && !document.querySelector('.glh-title')) {
+    import('/js/platform/gl-health.js').then(function (g) {
+      if (document.querySelector('.glh-title')) return;
+      if (!g.PROBLEMS['script-error']) g.PROBLEMS['script-error'] = { severity: 'fatal', title: 'The game hit a script error',
+        summary: 'Part of the game code failed to load or start, so the 3D view never came up.',
+        steps: ['Reload the page.', 'If it happens again, copy the diagnostics and report it.'] };
+      var report = g.collectDiagnostics({ skipSupportProbe: true });
+      report.problem = 'script-error';
+      var h = g.showDiagnostics(document.body, report, { dismissible: true });
+      var pre = h.element.querySelector('.glh-details pre'), err = window.__bootErrors[0];
+      if (pre) pre.textContent += '\nScript error during startup: ' + (err && err.message ? err.message : String(err || 'a game module did not load')) +
+        '\n' + String((err && err.stack) || '').split('\n').slice(0, 6).join('\n');
+    }).catch(function (e) { console.error('[stellaris] diagnostics overlay failed', e); });
+  }
+</script>
+<script defer src="/missions.js"></script>
+</body>
+</html>

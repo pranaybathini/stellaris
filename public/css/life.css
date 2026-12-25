@@ -1,0 +1,40 @@
+/* Living universe: radio subtitles and the event chip. Bottom centre, above the flight bar and between the
+   instrument columns; linked at runtime by js/life/index.js. */
+.life-ui { position: fixed; left: 50%; bottom: calc(72px * var(--ui-scale, 1)); transform: translateX(-50%); width: min(540px, 44vw);
+  display: none; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 41;
+  font-family: var(--font-text, system-ui, sans-serif); color: var(--ui-text, #E6EBEF); }
+.life-ui.on { display: flex; }
+.life-subs { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+.life-sub { margin: 0; padding: 5px 10px; max-width: 100%; background: var(--ui-panel-dense, rgba(8, 11, 15, 0.82));
+  border-left: 2px solid var(--ui-rule-strong, rgba(230, 235, 239, 0.28));
+  font-size: calc(13px * var(--ui-scale, 1)); line-height: 1.35; text-align: left; transition: opacity 1s ease; }
+.life-sub b { color: var(--ui-nav, #62D2E3); font-weight: 600; margin-right: 2px; }
+.life-sub.atc { border-left-color: var(--ui-nav-line, rgba(98, 210, 227, 0.55)); }
+.life-sub.warn { border-left-color: var(--ui-caution, #F2B544); }
+.life-sub.warn b { color: var(--ui-caution, #F2B544); }
+.life-sub.fading { opacity: 0; }
+.life-chip { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 12px; background: var(--ui-panel-dense, rgba(8, 11, 15, 0.82));
+  border: 1px solid var(--ui-rule-strong, rgba(230, 235, 239, 0.28)); font-family: var(--font-display, sans-serif);
+  font-size: calc(13px * var(--ui-scale, 1)); letter-spacing: 0.05em; text-transform: uppercase; }
+.life-chip[hidden] { display: none; }
+.life-chip.danger { border-color: var(--ui-danger, #FF6A5C); color: var(--ui-danger, #FF6A5C); }
+.life-chip.caution { border-color: var(--ui-caution, #F2B544); color: var(--ui-caution, #F2B544); }
+.life-chip.safe { border-color: var(--ui-safe, #57D18A); color: var(--ui-safe, #57D18A); }
+.life-chip-btn { pointer-events: auto; min-height: 28px; padding: 2px 12px; background: var(--ui-raised, #1B232C); color: var(--ui-text, #E6EBEF);
+  border: 1px solid var(--ui-rule-strong, rgba(230, 235, 239, 0.28)); font: inherit; letter-spacing: inherit; cursor: pointer; }
+.life-chip-btn:hover, .life-chip-btn:focus-visible { border-color: var(--ui-nav, #62D2E3); outline: none; }
+.life-chip-btn[hidden] { display: none; }
+body.photo-mode .life-ui { display: none; }
+:root.reduced-motion .life-sub { transition: none; }
+@media (prefers-reduced-motion: reduce) { .life-sub { transition: none; } }
+@media (max-height: 800px) { .life-sub:not(:nth-last-child(-n+2)) { display: none; } }
+@media (max-height: 600px) {
+  .life-ui { bottom: 64px; width: min(460px, 52vw); }
+  .life-sub { font-size: 11.5px; padding: 3px 8px; }
+  .life-sub:not(:last-child) { display: none; }
+}
+@media (max-width: 700px), (max-height: 420px) {
+  .life-ui { width: 70vw; bottom: 96px; }
+  .life-sub { font-size: 11px; padding: 3px 6px; }
+  .life-sub:not(:last-child) { display: none; }
+}

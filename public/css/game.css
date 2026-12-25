@@ -1,0 +1,1798 @@
+/* STELLARIS UI. HUD design tokens.
+   Layout per screen is keyed on <html data-mode> (mirrored from state.mode by hud.js) and
+   <html data-hud-mode> (state.settings.hudMode, set by settings.js). */
+
+/* ------------------------------------------------------------------ fonts (OFL, self-hosted, see /fonts/OFL.txt) */
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/geist-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/geist-mono-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ------------------------------------------------------------------ design tokens */
+:root {
+  /* colour (sRGB). Contrast is measured on panel #0A0E13 / raised #1B232C */
+  --ui-text: #E6EBEF;
+  --ui-text-2: #A3AEB9;
+  --ui-text-3: #6B7885;
+  --ui-rule: rgba(230, 235, 239, 0.14);
+  --ui-rule-strong: rgba(230, 235, 239, 0.28);
+  --ui-nav: #62D2E3;
+  --ui-nav-dim: rgba(98, 210, 227, 0.12);
+  --ui-nav-line: rgba(98, 210, 227, 0.55);
+  --ui-safe: #57D18A;
+  --ui-caution: #F2B544;
+  --ui-danger: #FF6A5C;
+  --ui-panel: rgba(8, 11, 15, 0.55);
+  --ui-panel-dense: rgba(8, 11, 15, 0.82);
+  --ui-panel-solid: #0A0E13;
+  --ui-raised: #1B232C;
+  --ui-black: #000000;
+
+  /* type roles */
+  --font-display: 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', 'Liberation Sans Narrow', 'Geist', system-ui, sans-serif;
+  --font-text: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* type scale (px, before UI scale) */
+  --fs-title: 22px;
+  --fs-panel: 14px;
+  --fs-label: 11px;
+  --fs-body: 13px;
+  --fs-tel: 22px;
+  --fs-tel-2: 12px;
+  --fs-unit: 11px;
+  --tr-title: 0.14em;
+  --tr-panel: 0.12em;
+  --tr-label: 0.06em;
+
+  /* spacing, radii, layout */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --r-1: 2px;
+  --edge: 24px;
+  --panel-max: 300px;
+  --touch: 44px;
+  --topbar-h: 56px;
+  --halo: 0 0 2px rgba(0, 0, 0, 0.85);
+  --t-fade: 160ms;
+  --ui-scale: 1;
+
+  /* legacy names still used by inline styles and missions.js: mapped onto the tokens */
+  --cyan: var(--ui-nav);
+  --amber: var(--ui-caution);
+  --emerald: var(--ui-safe);
+  --crimson: var(--ui-danger);
+  --text-primary: var(--ui-text);
+  --text-secondary: var(--ui-text-2);
+  --text-muted: var(--ui-text-3);
+  --border-subtle: var(--ui-rule);
+  --border-bright: var(--ui-nav-line);
+  --bg-panel: var(--ui-panel-dense);
+  --bg-panel-solid: var(--ui-panel-solid);
+  --font-tech: var(--font-mono);
+}
+
+/* Colour-blind palettes (Okabe-Ito based). Shapes and words carry every state as well, so these only add separation. */
+:root[data-cb="DEUTAN"], :root[data-cb="PROTAN"] {
+  --ui-safe: #56B4E9;
+  --ui-caution: #F0E442;
+  --ui-danger: #FF8A3D;
+}
+:root[data-cb="TRITAN"] {
+  --ui-nav: #8FD3C8;
+  --ui-caution: #F59BC1;
+  --ui-danger: #FF5E5E;
+}
+
+/* ------------------------------------------------------------------ base */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--ui-black);
+  color: var(--ui-text);
+  font-family: var(--font-text);
+  font-size: var(--fs-body);
+  -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+}
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+input[type="text"] { user-select: text; -webkit-user-select: text; }
+
+kbd {
+  font-family: var(--font-mono);
+  font-size: var(--fs-unit);
+  color: var(--ui-text-2);
+  border: 1px solid var(--ui-rule-strong);
+  border-radius: var(--r-1);
+  padding: 0 4px;
+  margin-left: 4px;
+  letter-spacing: 0;
+}
+
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Focus: visible for keyboard users on every control */
+:focus { outline: none; }
+:focus-visible {
+  outline: 2px solid var(--ui-nav);
+  outline-offset: 2px;
+}
+
+/* 3D viewport */
+#gl-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1;
+  display: block;
+  touch-action: none;
+}
+
+/* HUD canvas (reticle, heading tape, projected markers) */
+#hud-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Fixed 12 % vignette (art direction section 2) */
+#fx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, 0.12) 100%);
+}
+
+#hyperspace-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(circle at center, #ffffff 0%, #e8f6ff 40%, rgba(160, 220, 255, 0.6) 75%, transparent 100%);
+  opacity: 0;
+  mix-blend-mode: screen;
+}
+
+/* ------------------------------------------------------------------ UI root and shared atoms */
+#ui-root {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.interactive { pointer-events: auto; }
+
+.screen-title {
+  font-family: var(--font-display);
+  font-stretch: condensed;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  letter-spacing: var(--tr-title);
+  text-transform: uppercase;
+  color: var(--ui-text);
+  line-height: 1.1;
+}
+
+.mono-sub {
+  font-family: var(--font-mono);
+  font-size: var(--fs-tel-2);
+  color: var(--ui-nav);
+}
+
+.body-text, .lore {
+  font-size: var(--fs-body);
+  line-height: 1.45;
+  color: var(--ui-text-2);
+}
+
+.lore {
+  border-left: 2px solid var(--ui-rule-strong);
+  padding: 2px 0 2px var(--sp-3);
+}
+
+/* Buttons. Outlined only; the selected state is a 2 px nav bar on the left with text going to --ui-text. */
+.icon-btn {
+  min-height: 32px;
+  background: transparent;
+  border: 1px solid var(--ui-rule);
+  color: var(--ui-text-2);
+  font-family: var(--font-text);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  letter-spacing: var(--tr-label);
+  text-transform: uppercase;
+  padding: 6px 10px;
+  border-radius: var(--r-1);
+  transition: color var(--t-fade) ease-out, border-color var(--t-fade) ease-out, background-color var(--t-fade) ease-out;
+  white-space: nowrap;
+}
+
+.icon-btn:hover {
+  color: var(--ui-text);
+  border-color: var(--ui-rule-strong);
+  background: rgba(230, 235, 239, 0.04);
+}
+
+.icon-btn.active {
+  color: var(--ui-text);
+  border-color: var(--ui-rule-strong);
+  box-shadow: inset 2px 0 0 var(--ui-nav);
+}
+
+.cta-btn {
+  min-height: var(--touch);
+  background: rgba(8, 11, 15, 0.6);
+  border: 1px solid var(--ui-nav);
+  color: var(--ui-text);
+  font-family: var(--font-display);
+  font-stretch: condensed;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: var(--tr-panel);
+  text-transform: uppercase;
+  padding: 10px 22px;
+  border-radius: var(--r-1);
+  transition: background-color var(--t-fade) ease-out, color var(--t-fade) ease-out;
+  white-space: nowrap;
+}
+
+.cta-btn:hover { background: var(--ui-nav-dim); }
+.cta-btn.small { min-height: 34px; font-size: 14px; padding: 6px 14px; }
+.cta-btn.secondary { border-color: var(--ui-rule-strong); color: var(--ui-text-2); }
+.cta-btn.secondary:hover { color: var(--ui-text); background: rgba(230, 235, 239, 0.05); }
+.cta-btn.danger { border-color: var(--ui-danger); }
+.cta-btn.danger:hover { background: rgba(255, 106, 92, 0.14); }
+.cta-btn kbd { color: inherit; }
+
+/* Inputs */
+.text-input, .select-input {
+  min-height: 32px;
+  flex: 1;
+  background: var(--ui-panel-solid);
+  border: 1px solid var(--ui-rule-strong);
+  color: var(--ui-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tel-2);
+  padding: 6px 10px;
+  border-radius: var(--r-1);
+}
+.select-input { font-family: var(--font-text); width: 100%; }
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--ui-nav);
+  cursor: pointer;
+  min-height: 24px;
+}
+input[type="checkbox"] { accent-color: var(--ui-nav); width: 16px; height: 16px; }
+
+/* ------------------------------------------------------------------ top bar */
+.top-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  min-height: var(--topbar-h);
+  padding: var(--sp-2) var(--edge);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 100%);
+  z-index: 20;
+}
+
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.brand-emblem {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 1.5px solid var(--ui-nav);
+  transform: rotate(45deg);
+}
+
+.brand-title {
+  font-family: var(--font-display);
+  font-stretch: condensed;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: var(--ui-text);
+  text-shadow: var(--halo);
+  line-height: 1;
+}
+
+.brand-sub {
+  font-family: var(--font-text);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  color: var(--ui-text-2);
+  letter-spacing: var(--tr-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 3px;
+}
+
+.mode-nav {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--ui-rule);
+}
+
+.mode-btn {
+  min-height: 36px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--ui-text-2);
+  font-family: var(--font-display);
+  font-stretch: condensed;
+  font-size: var(--fs-panel);
+  font-weight: 600;
+  letter-spacing: var(--tr-panel);
+  text-transform: uppercase;
+  padding: 6px 12px;
+  margin-bottom: -1px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-shadow: var(--halo);
+  transition: color var(--t-fade) ease-out, border-color var(--t-fade) ease-out;
+  white-space: nowrap;
+}
+
+.mode-btn .mode-num { font-family: var(--font-mono); font-size: var(--fs-unit); font-weight: 400; color: var(--ui-text-3); letter-spacing: 0; }
+.mode-btn:hover { color: var(--ui-text); }
+.mode-btn.active { color: var(--ui-text); border-bottom-color: var(--ui-nav); }
+
+.top-telemetry {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.telemetry-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-shadow: var(--halo);
+}
+
+.telemetry-label {
+  font-size: var(--fs-unit);
+  font-weight: 500;
+  color: var(--ui-text-2);
+  letter-spacing: var(--tr-label);
+}
+
+.telemetry-val {
+  font-family: var(--font-mono);
+  font-size: var(--fs-tel-2);
+  color: var(--ui-text);
+  white-space: nowrap;
+}
+#top-target-sys { color: var(--ui-nav); }
+
+.menu-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; }
+.menu-glyph, .menu-glyph::before, .menu-glyph::after {
+  display: block;
+  width: 12px;
+  height: 1.5px;
+  background: currentColor;
+  position: relative;
+}
+.menu-glyph::before, .menu-glyph::after { content: ''; position: absolute; left: 0; }
+.menu-glyph::before { top: -4px; }
+.menu-glyph::after { top: 4px; }
+
+/* ------------------------------------------------------------------ command menu */
+.cmd-menu {
+  position: fixed;
+  top: calc(var(--topbar-h) + 4px);
+  right: var(--edge);
+  width: 280px;
+  max-height: calc(100vh - var(--topbar-h) - 16px);
+  overflow-y: auto;
+  z-index: 45;
+  background: var(--ui-panel-solid);
+  border: 1px solid var(--ui-rule-strong);
+  border-radius: var(--r-1);
+  padding: var(--sp-2) 0;
+  animation: fade-in var(--t-fade) ease-out;
+  zoom: var(--ui-scale);
+}
+.cmd-menu[hidden] { display: none; }
+
+.menu-section { padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--ui-rule); display: flex; flex-direction: column; gap: 2px; }
+.menu-section:last-child { border-bottom: none; }
+
+.menu-h {
+  font-family: var(--font-display);
+  font-stretch: condensed;
+  font-size: var(--fs-panel);
+  font-weight: 600;
+  letter-spacing: var(--tr-panel);
+  color: var(--ui-text-2);
+  margin: 2px 0 6px;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 34px;
+  background: transparent;
+  border: none;
+  border-left: 2px solid transparent;
+  color: var(--ui-text-2);
+  font-family: var(--font-text);
+  font-size: var(--fs-body);
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 0;
+}
+.menu-item:hover { color: var(--ui-text); background: rgba(230, 235, 239, 0.05); }
+.menu-item.active, .menu-item[aria-pressed="true"] { color: var(--ui-text); border-left-color: var(--ui-nav); }
+.menu-item kbd { margin-left: auto; }
+.menu-state { font-family: var(--font-mono); font-size: var(--fs-unit); color: var(--ui-text-2); }
+.menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--ui-rule-strong); border-radius: var(--r-1); margin-bottom: 6px; }
+.seg button {
+  min-height: 32px;
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--ui-rule);
+  color: var(--ui-text-2);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  letter-spacing: var(--tr-label);
+}
+.seg button:last-child { border-right: none; }
+.seg button.active { color: var(--ui-text); box-shadow: inset 0 -2px 0 var(--ui-nav); background: rgba(230, 235, 239, 0.04); }
+
+/* ------------------------------------------------------------------ workspace and panels */
+.workspace-area {
+  flex: 1;
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  padding: var(--sp-3) var(--edge) var(--edge);
+  overflow: hidden;
+  min-height: 0;
+}
+
+.mode-panel {
+  display: none;
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.mode-panel.active {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+/* Panels: hairline rule, corner ticks, a scrim behind dense text, no blur, radius <= 2 px */
+.glass-panel {
+  position: relative;
+  background: var(--ui-panel-dense);
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--r-1);
+  padding: var(--sp-4);
+  color: var(--ui-text);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  overflow-y: auto;
+  max-height: 100%;
+  zoom: var(--ui-scale);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-rule-strong) transparent;
+}
+
+.glass-panel::before, .hud-panel::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 6px;
+  height: 6px;
+  border-top: 1px solid var(--ui-text-2);
+  border-left: 1px solid var(--ui-text-2);
+  pointer-events: none;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  border-bottom: 1px solid var(--ui-rule);
+  padding-bottom: var(--sp-2);
+}
+
+.panel-title {
+  font-family: var(--font-display);
+  font-stretch: condensed;
+  font-size: var(--fs-panel);
+  font-weight: 600;
+  letter-spacing: var(--tr-panel);
+  color: var(--ui-text);
+  text-transform: uppercase;
+  flex: 1;
+}
+
+.panel-badge {
+  font-family: var(--font-mono);
+  font-size: var(--fs-unit);
+  color: var(--ui-text-2);
+  border: 1px solid var(--ui-rule);
+  padding: 1px 6px;
+  border-radius: var(--r-1);
+  white-space: nowrap;
+}
+
+.drawer-close { display: none; min-height: 28px; padding: 2px 8px; }
+
+.card-list { display: flex; flex-direction: column; gap: 6px; }
+.card-list.tight { gap: 2px; }
+
+/* ------------------------------------------------------------------ hangar */
+.hangar-left { width: 320px; }
+.hangar-right { width: 340px; }
+
+.hangar-center-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  zoom: var(--ui-scale);
+}
+
+.drawer-toggles { display: none; }
+.launch-row { display: flex; gap: var(--sp-3); }
+.name-row { display: flex; gap: 6px; }
+.btn-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.btn-grid-4 .icon-btn { padding: 6px 4px; }
+
+.ship-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.ship-card {
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--r-1);
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: border-color var(--t-fade) ease-out;
+}
+.ship-card:hover { border-color: var(--ui-rule-strong); }
+.ship-card.active { border-color: var(--ui-rule-strong); box-shadow: inset 2px 0 0 var(--ui-nav); background: rgba(230, 235, 239, 0.04); }
+
+.ship-card-name {
+  font-family: var(--font-display);
+  font-stretch: condensed;
+  font-size: var(--fs-panel);
+  font-weight: 600;
+  letter-spacing: var(--tr-panel);
+  color: var(--ui-text);
+}
+.ship-card-role { font-size: var(--fs-label); color: var(--ui-text-2); }
+
+/* Stat rows: label + tabular value, 2 px bar with ticks at 25 / 50 / 75 % */
+.stat-list { display: flex; flex-direction: column; gap: 7px; }
+.stat-row { display: flex; flex-direction: column; gap: 4px; }
+
+.stat-label-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  letter-spacing: var(--tr-label);
+  color: var(--ui-text-2);
+}
+
+.stat-val {
+  font-family: var(--font-mono);
+  font-size: var(--fs-tel-2);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ui-text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.stat-bar-track, .hud-bar {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  background: var(--ui-rule);
+  overflow: visible;
+}
+.stat-bar-track::after, .hud-bar.ticks::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+  background:
+    linear-gradient(var(--ui-text-3), var(--ui-text-3)) 25% 0 / 1px 100% no-repeat,
+    linear-gradient(var(--ui-text-3), var(--ui-text-3)) 50% 0 / 1px 100% no-repeat,
+    linear-gradient(var(--ui-text-3), var(--ui-text-3)) 75% 0 / 1px 100% no-repeat;
+  pointer-events: none;
+}
+.stat-bar-fill, .hud-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--ui-nav);
+  transition: width 0.3s ease-out;
+}
+.stat-bar-fill.safe { background: var(--ui-safe); }
+.stat-bar-fill.caution { background: var(--ui-caution); }
+
+/* Configurator */
+.sub-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--ui-rule); }
+
+.sub-tab-btn {
+  flex: 1;
+  min-height: 32px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--ui-text-2);
+  font-family: var(--font-display);
+  font-stretch: condensed;
+  font-size: var(--fs-panel);
+  font-weight: 600;
+  letter-spacing: var(--tr-panel);
+  padding: 6px 4px;
+}
+.sub-tab-btn:hover { color: var(--ui-text); }
+.sub-tab-btn.active { color: var(--ui-text); border-bottom-color: var(--ui-nav); }
+
+.config-section { display: none; flex-direction: column; gap: var(--sp-3); }
+.config-section.active { display: flex; animation: fade-in 120ms ease-out; }
+
+.control-group { display: flex; flex-direction: column; gap: 6px; }
+
+.control-label {
+  font-size: var(--fs-label);
+  font-weight: 500;
+  color: var(--ui-text-2);
+  text-transform: uppercase;
+  letter-spacing: var(--tr-label);
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.control-label span + span { color: var(--ui-text); font-family: var(--font-mono); letter-spacing: 0; font-weight: 400; }
+
+.select-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+
+.opt-btn {
+  min-height: 32px;
+  background: transparent;
+  border: 1px solid var(--ui-rule);
+  color: var(--ui-text-2);
+  font-size: var(--fs-tel-2);
+  padding: 6px 8px;
+  border-radius: var(--r-1);
+  text-align: left;
+  transition: color var(--t-fade) ease-out, border-color var(--t-fade) ease-out;
+}
+.opt-btn:hover { color: var(--ui-text); border-color: var(--ui-rule-strong); }
+.opt-btn.active { color: var(--ui-text); border-color: var(--ui-rule-strong); box-shadow: inset 2px 0 0 var(--ui-nav); }
+
+.preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+
+.paint-preset-btn {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 1px solid var(--ui-rule);
+  color: var(--ui-text-2);
+  font-size: var(--fs-tel-2);
+  padding: 6px 8px;
+  border-radius: var(--r-1);
+  text-align: left;
+}
+.paint-preset-btn:hover { color: var(--ui-text); border-color: var(--ui-rule-strong); }
+.paint-preset-btn.active { color: var(--ui-text); box-shadow: inset 2px 0 0 var(--ui-nav); }
+
+.swatch-dots { display: flex; gap: 3px; }
+.swatch-dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--ui-rule-strong); }
+
+.color-pickers-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+
+.color-Slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-unit);
+  font-weight: 500;
+  letter-spacing: var(--tr-label);
+  color: var(--ui-text-2);
+}
+.color-Slot input[type="color"] {
+  width: 100%;
+  height: 28px;
+  border: 1px solid var(--ui-rule-strong);
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--r-1);
+}
+
+.camera-bar {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--r-1);
+  max-width: calc(100vw - 2 * var(--edge));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.camera-bar::-webkit-scrollbar { display: none; }
+.camera-bar .icon-btn { border-color: transparent; }
+.camera-bar .icon-btn.active { border-color: var(--ui-rule); }
+
+.module-card {
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  min-height: var(--touch);
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--r-1);
+  padding: 8px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-2);
+  cursor: pointer;
+  transition: border-color var(--t-fade) ease-out;
+}
+.module-card:hover { border-color: var(--ui-rule-strong); box-shadow: inset 2px 0 0 var(--ui-nav); }
+.module-card .mc-name { font-family: var(--font-mono); font-size: var(--fs-tel-2); color: var(--ui-text); }
+.module-card .mc-sub { font-size: var(--fs-label); color: var(--ui-text-2); margin-top: 2px; }
+
+.body-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tel-2);
+  padding: 4px 0 4px 8px;
+  border-left: 1px solid var(--ui-rule-strong);
+}
+.body-row span + span { color: var(--ui-text-2); white-space: nowrap; }
+
+/* ------------------------------------------------------------------ flight (legacy readouts, shown only without a live flight sim) */
+.flight-center-top {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.legacy-strip {
+  display: flex;
+  gap: var(--sp-4);
+  padding: 6px 14px;
+  background: var(--ui-panel);
+  border-bottom: 1px solid var(--ui-rule);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  letter-spacing: var(--tr-label);
+  color: var(--ui-text-2);
+  text-shadow: var(--halo);
+  white-space: nowrap;
+}
+.legacy-strip strong { font-family: var(--font-mono); font-size: var(--fs-tel-2); font-weight: 500; color: var(--ui-text); letter-spacing: 0; }
+.legacy-strip small { font-family: var(--font-mono); font-size: var(--fs-unit); color: var(--ui-text-2); }
+
+.flight-hud-left {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  text-shadow: var(--halo);
+  zoom: var(--ui-scale);
+}
+
+.flight-center-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  zoom: var(--ui-scale);
+}
+.flight-center-bottom .icon-btn { background: var(--ui-panel); }
+
+.flight-hud-right {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--panel-max);
+  max-height: 60%;
+  display: none;
+}
+
+html.has-flight .legacy-only { display: none !important; }
+html.scanner-open .flight-hud-right { display: flex; }
+
+/* Flight mode declutter: site tabs, ship name and system pills give way to the view; the menu stays */
+html[data-mode="flight"] .top-bar { background: none; }
+html[data-mode="flight"] .brand-block,
+html[data-mode="flight"] .mode-nav,
+html[data-mode="flight"] .telemetry-pill { display: none; }
+html[data-mode="flight"] .top-bar { justify-content: flex-end; min-height: 48px; }
+html[data-mode="flight"] .flight-menu-btn { display: none; } /* the top-right MENU already shows */
+
+/* The planetary navigation panel (nav.js) opens on N; the inline display it sets every frame loses to !important */
+html:not(.nav-open) #nav-panel,
+html[data-hud-mode="CINEMATIC"] #nav-panel { display: none !important; }
+
+/* Hyperspace stage banner */
+#hyperspace-banner {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  background: var(--ui-panel-dense);
+  border: 1px solid var(--ui-rule);
+  padding: var(--sp-3) var(--sp-5);
+  border-radius: var(--r-1);
+  min-width: min(380px, 92vw);
+  text-shadow: var(--halo);
+}
+
+.hs-stage-title {
+  font-family: var(--font-display);
+  font-stretch: condensed;
+  font-size: var(--fs-panel);
+  font-weight: 600;
+  letter-spacing: var(--tr-panel);
+  color: var(--ui-text);
+}
+
+.hs-stage-sub {
+  font-size: var(--fs-label);
+  font-weight: 500;
+  color: var(--ui-text-2);
+  letter-spacing: var(--tr-label);
+}
+
+.hs-progress-track { width: 100%; height: 2px; background: var(--ui-rule); }
+.hs-progress-fill { height: 100%; width: 0%; background: var(--ui-nav); transition: width 0.1s linear; }
+.hs-row { display: flex; gap: var(--sp-3); align-items: center; margin-top: 4px; }
+.hs-timer { font-family: var(--font-mono); font-size: var(--fs-tel-2); color: var(--ui-caution); font-variant-numeric: tabular-nums; }
+
+.hs-panel { width: 340px; align-self: flex-end; margin-left: auto; }
+.checklist { display: flex; flex-direction: column; gap: 2px; font-family: var(--font-mono); font-size: var(--fs-tel-2); }
+.checklist .ck { color: var(--ui-text-2); padding: 2px 0; }
+.checklist .ck.done { color: var(--ui-safe); }
+.checklist .ck.now { color: var(--ui-text); box-shadow: inset 2px 0 0 var(--ui-nav); padding-left: 8px; }
+
+/* ------------------------------------------------------------------ galaxy map */
+.galaxy-container { display: flex; width: 100%; height: 100%; gap: var(--sp-4); }
+
+.galaxy-map-viewport {
+  flex: 1;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--r-1);
+  position: relative;
+  overflow: hidden;
+}
+
+#galaxy-canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+.map-caption {
+  position: absolute;
+  top: var(--sp-3);
+  left: var(--sp-4);
+  font-size: var(--fs-tel-2);
+  color: var(--ui-text-2);
+  pointer-events: none;
+  text-shadow: var(--halo);
+}
+.map-title {
+  font-family: var(--font-display);
+  font-stretch: condensed;
+  font-size: var(--fs-panel);
+  font-weight: 600;
+  letter-spacing: var(--tr-panel);
+  color: var(--ui-text);
+}
+
+.galaxy-details { width: 340px; }
+.galaxy-actions { margin-top: auto; display: flex; flex-direction: column; gap: var(--sp-2); }
+
+/* ------------------------------------------------------------------ ship systems */
+.systems-left { width: 320px; }
+.systems-right { width: 340px; }
+.power-slider-row { display: flex; flex-direction: column; gap: 4px; }
+
+/* ------------------------------------------------------------------ flight instruments (#flight-hud) */
+.flight-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 9; /* under #ui-root so the command menu and modals cover the instruments */
+  pointer-events: none;
+  font-family: var(--font-mono);
+  color: var(--ui-text);
+  text-shadow: var(--halo);
+}
+.flight-hud.off { display: none; }
+html:not([data-mode="flight"]) .flight-hud { display: none; }
+
+.hud-block {
+  position: absolute;
+  top: 50%;
+  width: 136px;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  zoom: var(--ui-scale);
+}
+.hud-left { right: calc(50% + clamp(120px, 18vw, 260px)); align-items: flex-end; text-align: right; }
+.hud-right { left: calc(50% + clamp(120px, 18vw, 260px)); align-items: flex-start; }
+
+.hud-label {
+  font-family: var(--font-text);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  letter-spacing: var(--tr-label);
+  color: var(--ui-text-2);
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.hud-primary {
+  font-size: var(--fs-tel);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.hud-unit { font-size: var(--fs-unit); font-weight: 400; color: var(--ui-text-2); margin-left: 4px; }
+.hud-sec { font-size: var(--fs-tel-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-k { font-family: var(--font-text); font-size: var(--fs-label); font-weight: 500; letter-spacing: var(--tr-label); color: var(--ui-text-2); }
+.hud-dim { color: var(--ui-text-2); font-size: var(--fs-label); }
+.hud-tag { font-size: var(--fs-unit); color: var(--ui-text-2); letter-spacing: 0; }
+.hud-block .hud-bar { width: 100%; margin: 2px 0; }
+
+.hud-chip {
+  font-family: var(--font-text);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  letter-spacing: var(--tr-label);
+  border: 1px solid currentColor;
+  border-radius: var(--r-1);
+  padding: 1px 6px;
+}
+
+[data-lv="safe"] { color: var(--ui-safe); }
+[data-lv="caution"] { color: var(--ui-caution); }
+[data-lv="danger"] { color: var(--ui-danger); }
+[data-lv="off"] { color: var(--ui-text-2); }
+
+/* Warnings under the boresight. Critical warnings pulse at 1 Hz (opacity 0.6 <-> 1), the only loop allowed. */
+.hud-warn {
+  position: absolute;
+  top: calc(50% + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  zoom: var(--ui-scale);
+}
+.hud-w {
+  font-family: var(--font-text);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: var(--tr-label);
+  padding: 3px 10px;
+  border: 1px solid currentColor;
+  border-radius: var(--r-1);
+  background: var(--ui-panel);
+  white-space: nowrap;
+}
+.hud-w i { font-style: normal; margin-right: 6px; }
+.hud-w[data-lv="danger"] { animation: crit 1s ease-in-out infinite alternate; }
+@keyframes crit { from { opacity: 1; } to { opacity: 0.6; } }
+
+/* Contextual panels */
+.hud-panel {
+  position: relative;
+  width: 210px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--r-1);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  zoom: var(--ui-scale);
+  animation: fade-in var(--t-fade) ease-out;
+  transition: opacity 400ms ease-out;
+}
+.hud-panel[hidden] { display: none; }
+.hud-panel.stale { opacity: 0.45; }
+
+.hud-ph {
+  font-family: var(--font-display);
+  font-stretch: condensed;
+  font-size: var(--fs-panel);
+  font-weight: 600;
+  letter-spacing: var(--tr-panel);
+  color: var(--ui-text);
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-bottom: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hud-ph span { font-family: var(--font-mono); font-size: var(--fs-unit); font-weight: 400; letter-spacing: 0; color: var(--ui-nav); overflow: hidden; text-overflow: ellipsis; }
+.hud-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.hud-row .hud-k { white-space: nowrap; }
+.hud-v { font-size: var(--fs-tel-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-note { font-family: var(--font-text); font-size: var(--fs-label); font-weight: 500; letter-spacing: var(--tr-label); }
+
+/* GEAR: a labelled square (green DOWN, amber TRANSIT, grey UP) */
+.hud-gear {
+  font-family: var(--font-text);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: var(--tr-label);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hud-gear::before { content: ''; width: 9px; height: 9px; border: 1.5px solid currentColor; }
+.hud-gear[data-lv="safe"]::before { background: currentColor; }
+.hud-gear[data-lv="caution"]::before { background: linear-gradient(135deg, currentColor 50%, transparent 50%); }
+
+.hud-ctx-col {
+  position: absolute;
+  top: calc(50% + 78px);
+  left: calc(50% + clamp(120px, 18vw, 260px));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.hud-cruise {
+  position: absolute;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.hud-sys {
+  position: absolute;
+  left: var(--edge);
+  bottom: var(--edge);
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  zoom: var(--ui-scale);
+}
+.hud-sysrow { display: grid; grid-template-columns: 38px 1fr 40px; align-items: center; gap: 8px; }
+.hud-sysrow .hud-v { text-align: right; }
+.hud-sysrow .hud-bar > i { background: currentColor; }
+.hud-sysrow:not([data-lv]) .hud-bar > i, .hud-sysrow[data-lv=""] .hud-bar > i { background: var(--ui-text-2); }
+.hud-sysrow .hud-k { color: var(--ui-text-2); }
+
+.hud-simpanel {
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(var(--edge) + 92px);
+  width: 240px;
+  display: none;
+  background: var(--ui-panel-dense);
+}
+html[data-hud-mode="SIMULATION"] .hud-simpanel { display: flex; }
+
+/* Transient messages (hud-toast.js): a one-line toast above the boresight and the landing grade card */
+.hud-toast {
+  position: fixed;
+  top: 72px; /* under the heading tape, above the landing card */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  pointer-events: none;
+  max-width: min(520px, calc(100vw - 2 * var(--edge)));
+  padding: 6px 12px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-rule);
+  border-radius: var(--r-1);
+  font-family: var(--font-text);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ui-text);
+  text-align: center;
+  text-shadow: var(--halo);
+  animation: hud-pop var(--t-fade) ease-out;
+}
+@keyframes hud-pop { from { opacity: 0; } to { opacity: 1; } }
+.hud-toast[hidden], .hud-landcard[hidden] { display: none; }
+.hud-toast[data-lv="caution"] { border-color: var(--ui-caution); }
+.hud-toast[data-lv="safe"] { border-color: var(--ui-safe); }
+.hud-toast[data-lv="danger"] { border-color: var(--ui-danger); }
+.hud-landcard {
+  position: fixed;
+  top: max(108px, calc(50% - 190px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  pointer-events: none;
+  width: 220px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: var(--ui-panel-dense, var(--ui-panel));
+  border: 1px solid var(--ui-rule);
+  border-left: 3px solid currentColor;
+  border-radius: var(--r-1);
+  font-family: var(--font-mono);
+  color: var(--ui-text);
+  text-shadow: var(--halo);
+  zoom: var(--ui-scale);
+  animation: hud-pop var(--t-fade) ease-out;
+}
+.hud-landcard[data-lv="safe"] { color: var(--ui-safe); }
+.hud-landcard[data-lv="caution"] { color: var(--ui-caution); }
+.hud-landcard[data-lv="danger"] { color: var(--ui-danger); }
+.hud-landcard .lc-top { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.hud-landcard .lc-grade { font-family: var(--font-display); font-size: 40px; font-weight: 700; line-height: 1; min-width: 32px; text-align: center; }
+.hud-landcard .lc-head { display: flex; flex-direction: column; gap: 2px; color: var(--ui-text); }
+.hud-landcard .lc-title { font-family: var(--font-text); font-size: 14px; font-weight: 600; }
+.hud-landcard .lc-score { font-size: var(--fs-label); color: var(--ui-text-2); }
+.hud-landcard .hud-row { color: var(--ui-text); }
+html[data-mode="flight"][data-hud-mode="CINEMATIC"] .hud-landcard { display: none !important; }
+@media (max-width: 600px) {
+  .hud-toast { top: 236px; }                /* under the status bars of the portrait layout */
+  .hud-landcard { top: calc(50% + 40px); }  /* clear of the contextual panels on the right */
+}
+
+/* CINEMATIC: dialogue subtitles and red warnings only */
+html[data-mode="flight"][data-hud-mode="CINEMATIC"] .flight-hud > :not(.hud-warn),
+html[data-mode="flight"][data-hud-mode="CINEMATIC"] #panel-flight > *,
+html[data-mode="flight"][data-hud-mode="CINEMATIC"] #touch-controls { display: none !important; }
+html[data-hud-mode="CINEMATIC"] .hud-w:not([data-lv="danger"]) { display: none; }
+html[data-mode="flight"][data-hud-mode="CINEMATIC"] .top-bar .menu-btn { opacity: 0.35; }
+html[data-mode="flight"][data-hud-mode="CINEMATIC"] .top-bar .menu-btn:hover,
+html[data-mode="flight"][data-hud-mode="CINEMATIC"] .top-bar .menu-btn:focus-visible { opacity: 1; }
+
+/* ------------------------------------------------------------------ touch controls (flight only) */
+#touch-controls {
+  position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 18;
+  pointer-events: none;
+  display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+html[data-mode="flight"] #touch-controls.visible { display: flex; }
+@media (pointer: coarse) {
+  html[data-mode="flight"] #touch-controls { display: flex; }
+}
+
+.virtual-stick-zone {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 1px solid var(--ui-rule-strong);
+  background: rgba(8, 11, 15, 0.35);
+  position: relative;
+  pointer-events: auto;
+  touch-action: none;
+  opacity: 0.35;
+  transition: opacity var(--t-fade) ease-out;
+}
+.virtual-stick-zone:active { opacity: 1; }
+
+.virtual-stick-nub {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ui-nav);
+  background: rgba(98, 210, 227, 0.18);
+  position: absolute;
+  top: 35px;
+  left: 35px;
+  pointer-events: none;
+}
+
+.touch-action-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: auto;
+  opacity: 0.6;
+  transition: opacity var(--t-fade) ease-out;
+}
+.touch-action-cluster:active, .touch-action-cluster:focus-within { opacity: 1; }
+.touch-row { display: flex; gap: 6px; }
+.touch-action-cluster .icon-btn { min-height: var(--touch); min-width: var(--touch); background: var(--ui-panel); touch-action: none; }
+
+/* ------------------------------------------------------------------ modals */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.72);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+}
+.modal.open { display: flex; animation: fade-in var(--t-fade) ease-out; }
+
+.modal-box {
+  width: 560px;
+  max-width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  background: var(--ui-panel-solid);
+  border: 1px solid var(--ui-rule-strong);
+  border-radius: var(--r-1);
+  padding: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  zoom: var(--ui-scale);
+}
+.modal-box .panel-header .screen-title { flex: 1; font-size: 20px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+
+.keybind-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px var(--sp-4); }
+
+.keybind-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--ui-rule);
+  font-size: var(--fs-body);
+  color: var(--ui-text-2);
+}
+
+.kbd {
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-rule-strong);
+  padding: 1px 6px;
+  border-radius: var(--r-1);
+  white-space: nowrap;
+}
+
+.settings-box { width: 640px; }
+.settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-5); }
+.settings-col { display: flex; flex-direction: column; gap: var(--sp-3); }
+.settings-col .menu-h { margin-top: var(--sp-2); }
+.set-row { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-body); color: var(--ui-text-2); }
+.set-row > span:first-child { display: flex; justify-content: space-between; }
+.set-row output { font-family: var(--font-mono); font-size: var(--fs-tel-2); color: var(--ui-text); }
+.set-row.check { flex-direction: row; align-items: center; gap: var(--sp-2); min-height: 32px; cursor: pointer; }
+.set-static { font-family: var(--font-mono); font-size: var(--fs-tel-2); color: var(--ui-text); }
+
+/* ------------------------------------------------------------------ missions.js and nav.js overlays: token fonts and panels */
+html body #ms-track { font-family: var(--font-mono); color: var(--ui-text); text-shadow: var(--halo); }
+html body #ms-track .o { background: var(--ui-panel); border: 1px solid var(--ui-rule); border-left: 2px solid var(--ui-nav); border-radius: var(--r-1); }
+html body #ms-track .k { font-family: var(--font-text); font-weight: 500; letter-spacing: var(--tr-label); color: var(--ui-text-2); }
+html body #ms-track .t { font-family: var(--font-display); font-stretch: condensed; font-weight: 600; letter-spacing: var(--tr-panel); font-size: var(--fs-panel); }
+html body #ms-track .s { color: var(--ui-text-2); }
+html body #ms-comms { font-family: var(--font-text); font-size: var(--fs-body); background: var(--ui-panel-dense); border: 1px solid var(--ui-rule); border-radius: var(--r-1); backdrop-filter: none; color: var(--ui-text); }
+/* Positions only above missions.js's own phone breakpoint (700 px), which places these above the touch sticks */
+@media (min-width: 701px) {
+  html body #ms-track { top: 72px; left: var(--edge); }
+  html body #ms-comms { bottom: 72px; }
+}
+html body #ms-comms .w { font-family: var(--font-text); font-weight: 500; letter-spacing: var(--tr-label); }
+html body .ms-box { font-family: var(--font-text); font-size: var(--fs-body); background: var(--ui-panel-solid); border: 1px solid var(--ui-rule-strong); border-radius: var(--r-1); box-shadow: none; color: var(--ui-text); }
+html body .ms-box h2 { font-family: var(--font-display); font-stretch: condensed; font-weight: 600; letter-spacing: var(--tr-title); }
+html body .ms-box button { font-family: var(--font-text); font-weight: 500; letter-spacing: var(--tr-label); background: transparent; border: 1px solid var(--ui-rule-strong); border-radius: var(--r-1); min-height: 36px; }
+html body .ms-box button.p { border-color: var(--ui-nav); background: transparent; }
+html body #nav-panel { font-family: var(--font-mono); background: var(--ui-panel-dense); border: 1px solid var(--ui-rule); box-shadow: none; backdrop-filter: none; border-radius: var(--r-1); top: 64px; right: var(--edge); }
+html[data-hud-mode="CINEMATIC"] body #ms-track { display: none !important; }
+/* Mission comms box: placed in the free band of each layout so it never sits on an instrument panel. Short desktop
+   windows (960x540): top right, above the altitude block. Landscape phones: top centre, under the heading tape.
+   Portrait phones: full width, between the warnings and the bottom buttons. */
+@media (min-width: 601px) and (max-height: 760px) {
+  html body #ms-comms { top: 56px; right: var(--edge); left: auto; bottom: auto; transform: none; width: min(330px, calc(50vw - 150px)); max-height: calc(50vh - 120px); overflow: hidden; }
+}
+@media (min-width: 601px) and (max-height: 500px) {
+  html body #ms-comms { top: 64px; left: 50%; right: auto; transform: translateX(-50%); width: min(420px, calc(100vw - 400px)); max-height: calc(50vh - 117px); padding: 5px 10px; font-size: 11px; line-height: 1.4; }
+}
+@media (max-width: 600px) {
+  html body #ms-comms { top: auto; bottom: 200px; left: var(--edge); right: var(--edge); width: auto; transform: none; max-height: 84px; overflow: hidden; padding: 5px 10px; font-size: 11px; line-height: 1.4; }
+}
+
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.hud-block, .hud-cruise, .hud-warn { animation: none; }
+
+/* ------------------------------------------------------------------ reduced motion: instant changes, no pulses */
+html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::after {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ------------------------------------------------------------------ compact screens (phones, small tablets) */
+@media (max-width: 1100px) {
+  .telemetry-pill { display: none; }
+  .mode-btn .mode-num { display: none; }
+  .mode-btn { padding: 6px 8px; }
+  .hangar-left, .systems-left { width: 280px; }
+  .hangar-right, .systems-right, .galaxy-details { width: 300px; }
+}
+
+/* Hangar side panels become drawers so the ship stays visible (CURRENT-STATE finding 3) */
+@media (max-width: 900px), (max-height: 560px) {
+  :root { --edge: 12px; --topbar-h: 48px; }
+  .top-bar { padding: 6px var(--edge); gap: var(--sp-2); }
+  .brand-sub { display: none; }
+  .brand-title { font-size: 16px; letter-spacing: 0.16em; }
+  .mode-btn { font-size: 13px; min-height: 36px; }
+  .workspace-area { padding: var(--sp-2) var(--edge) var(--edge); }
+
+  .drawer {
+    position: fixed;
+    top: calc(var(--topbar-h) + 4px);
+    bottom: var(--sp-2);
+    width: min(340px, 88vw);
+    max-height: none;
+    z-index: 30;
+    transition: transform 200ms ease-out, visibility 0s linear 200ms;
+    visibility: hidden;
+  }
+  .drawer-left { left: var(--sp-2); transform: translateX(calc(-100% - 16px)); }
+  .drawer-right { right: var(--sp-2); transform: translateX(calc(100% + 16px)); }
+  .drawer.open { transform: none; visibility: visible; transition: transform 200ms ease-out, visibility 0s; }
+  .drawer-close { display: inline-block; }
+
+  .hangar-center-bottom {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "cam cam cam" "fleet launch config";
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .drawer-toggles { display: contents; }
+  #btn-drawer-fleet { grid-area: fleet; }
+  #btn-drawer-config { grid-area: config; }
+  #btn-drawer-fleet, #btn-drawer-config { min-height: var(--touch); background: var(--ui-panel); }
+  #btn-drawer-fleet[aria-expanded="true"], #btn-drawer-config[aria-expanded="true"] { color: var(--ui-text); box-shadow: inset 0 -2px 0 var(--ui-nav); }
+  .camera-bar { grid-area: cam; justify-self: center; max-width: 100%; }
+  .launch-row { grid-area: launch; justify-content: center; gap: var(--sp-2); }
+  .launch-row .cta-btn { font-size: 14px; padding: 6px 12px; }
+  .camera-bar .icon-btn { min-height: 36px; }
+
+  .systems-left, .systems-right, .galaxy-details { width: 260px; }
+  .hs-panel { width: 300px; }
+}
+
+/* Short desktop windows (960x540 and the like): the SIM panel drops the rows the heading tape already shows and sits
+   just above the status bars, so it stays clear of the speed block. */
+@media (max-height: 760px) and (min-width: 601px) {
+  html .hud-simpanel { width: 196px; padding: 6px 8px; gap: 0; bottom: calc(var(--edge) + 72px); }
+  html .hud-simpanel .hud-row { font-size: 12px; line-height: 1.25; }
+  html .hud-simpanel .sim-opt { display: none; }
+  .hud-left { right: calc(50% + clamp(96px, 14vw, 260px)); }
+  .hud-right { left: calc(50% + clamp(96px, 14vw, 260px)); }
+  .hud-ctx-col { left: calc(50% + clamp(96px, 14vw, 260px)); top: calc(50% + 58px); }
+  /* compact contextual panels so the landing panel ends above the bottom button bar */
+  .hud-ctx-col .hud-panel { gap: 0; padding: 6px 8px; }
+  .hud-ctx-col .hud-row { font-size: 12px; line-height: 1.25; }
+}
+
+/* Short landscape phones: tighter instruments, touch sticks in the corners */
+@media (max-height: 500px) {
+  :root { --fs-tel: 18px; }
+  .hud-block { width: 112px; }
+  .hud-left { right: calc(50% + 88px); }
+  .hud-right { left: calc(50% + 88px); }
+  /* One contextual panel, top-left above the stick zone */
+  .hud-ctx-col { top: 52px; left: var(--edge); right: auto; }
+  .hud-panel { width: 168px; padding: 6px 8px; gap: 1px; }
+  .hud-cruise { top: 52px; left: var(--edge); transform: none; }
+  .hud-warn { top: calc(50% + 40px); }
+  .virtual-stick-zone { width: 96px; height: 96px; }
+  .virtual-stick-nub { top: 27px; left: 27px; }
+  /* SIM panel sits under the status bars, above the touch cluster; heading/pitch and body rates are dropped
+     (the tape already shows heading and pitch) */
+  html .hud-simpanel { left: auto; right: var(--edge); bottom: auto; top: 124px; width: 184px; padding: 6px 8px; gap: 0; }
+  html body #ms-track { top: 56px; }
+  html body #nav-panel { top: 52px; max-height: calc(100vh - 60px); }
+}
+
+/* Small screens: show only the highest-priority contextual panel (landing > cruise > target) */
+@media (max-height: 500px), (max-width: 600px) {
+  .hud-cruise:not(.primary), .hud-ctx-col .hud-panel:not(.primary) { display: none; }
+  /* compact SIM panel: heading/pitch (already on the tape) and body rates are dropped */
+  html .hud-simpanel .hud-row { font-size: 12px; line-height: 1.25; }
+  html .hud-simpanel .sim-opt { display: none; }
+}
+
+/* Portrait phones: top bar wraps, tabs scroll, drawers become bottom sheets, instruments move to the top corners */
+@media (max-width: 600px) {
+  .top-bar { flex-wrap: wrap; row-gap: 4px; }
+  .mode-nav { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .mode-nav::-webkit-scrollbar { display: none; }
+  .mode-btn { flex: 1 0 auto; justify-content: center; }
+  :root { --topbar-h: 92px; }
+  html[data-mode="flight"] { --topbar-h: 48px; }
+
+  .drawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 64vh;
+    transform: translateY(calc(100% + 16px));
+  }
+  .drawer-left, .drawer-right { left: 0; right: 0; transform: translateY(calc(100% + 16px)); }
+  .hangar-center-bottom { grid-template-columns: 1fr 1fr; grid-template-areas: "cam cam" "launch launch" "fleet config"; }
+  .launch-row .cta-btn { flex: 1 1 0; min-width: 0; font-size: 13px; letter-spacing: 0.06em; padding: 6px 8px; white-space: normal; line-height: 1.15; }
+
+  .mode-panel.active { flex-direction: column; }
+  .systems-left, .systems-right, .galaxy-details, .hs-panel { width: 100%; }
+  .galaxy-container { flex-direction: column; }
+  .galaxy-map-viewport { min-height: 40%; }
+  .settings-grid { grid-template-columns: 1fr; }
+  .keybind-grid { grid-template-columns: 1fr; }
+  .flight-hud-right { width: auto; left: 0; }
+
+  .hud-block { top: 64px; transform: none; width: auto; }
+  .hud-left { right: auto; left: var(--edge); align-items: flex-start; text-align: left; }
+  .hud-right { left: auto; right: var(--edge); align-items: flex-end; text-align: right; }
+  .hud-ctx-col { top: 172px; left: auto; right: var(--edge); bottom: auto; }
+  .hud-panel { width: 170px; }
+  .hud-cruise { top: 172px; left: auto; right: var(--edge); transform: none; }
+  .hud-sys, html .hud-sys { left: var(--edge); right: auto; bottom: auto; top: 160px; width: 160px; }
+  .flight-center-bottom { bottom: 136px; }
+  html body .hud-simpanel { left: var(--edge); right: auto; bottom: auto; top: 232px; width: 180px; padding: 6px 8px; gap: 0; }
+}
+
+/* Touch layouts in flight: duplicated actions live in the touch cluster, status bars move off the stick corner */
+@media (pointer: coarse) {
+  .camera-bar .icon-btn, .icon-btn, .menu-item { min-height: var(--touch); }
+  html[data-mode="flight"] #btn-cycle-camera,
+  html[data-mode="flight"] #btn-engage-hyperdrive { display: none; }
+  html[data-mode="flight"] .flight-hud-left { bottom: 150px; }
+  .hud-sys { left: auto; right: var(--edge); bottom: auto; top: 56px; width: 170px; }
+  .hud-simpanel { left: auto; right: var(--edge); bottom: auto; top: 140px; }
+}
+
+/* options outside the selected class's kit */
+.opt-btn.kit-locked { opacity: .35; cursor: not-allowed; }
+body.photo-mode #hud-root, body.photo-mode .flight-hud, body.photo-mode #touch-controls { visibility: hidden; }
+
+
+/* ================================================================== Input, layout and accessibility
+   Touch controls, settings > controls, generated flight manual, ship systems power rows, contextual docking panel,
+   and the layout fixes measured at 1440x900, 1920x1080, 1366x768, 844x390 and 390x844. */
+
+/* ---- minimum text size on touch screens */
+@media (pointer: coarse) { :root { --fs-unit: 12px; --fs-label: 12px; } }
+
+/* ---- focus: always visible on keyboard focus, never on mouse click */
+:focus-visible { outline: 2px solid var(--ui-nav); outline-offset: 2px; }
+.icon-btn:focus-visible, .cta-btn:focus-visible, .menu-item:focus-visible, .mode-btn:focus-visible, .ship-card:focus-visible,
+.opt-btn:focus-visible, .kb-key:focus-visible, .module-card:focus-visible { outline: 2px solid var(--ui-nav); outline-offset: 2px; box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.7); }
+.ship-card { outline-offset: 2px; }
+
+/* ---- touch flight controls: shown in flight when html.touch-ui (default on coarse pointers, menu toggle anywhere) */
+html[data-mode="flight"]:not(.touch-ui) #touch-controls { display: none; }
+html.touch-ui[data-mode="flight"] #touch-controls { display: flex; }
+#touch-controls {
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  gap: 12px;
+  --tc-big: 64px; --tc-small: 44px; --tc-h: calc(var(--tc-small) * 2 + var(--tc-big) + 16px);
+}
+#touch-controls .virtual-stick-zone { width: 132px; height: 132px; flex: none; opacity: 0.45; }
+#touch-controls .virtual-stick-zone.live { opacity: 1; }
+#touch-controls .virtual-stick-nub { width: 48px; height: 48px; top: 41px; left: 41px; }
+.touch-right { display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
+#touch-controls .touch-action-cluster {
+  display: grid; grid-template-columns: repeat(2, var(--tc-big)); grid-auto-rows: auto; gap: 8px;
+  grid-template-areas: "hyper hyper" "cam gear" "boost brake"; opacity: 0.8; pointer-events: auto;
+}
+#touch-controls .icon-btn { min-width: 0; padding: 0 4px; background: var(--ui-panel-dense); touch-action: none; font-size: 12px; letter-spacing: var(--tr-label); }
+#touch-btn-hyper { grid-area: hyper; height: var(--tc-small); }
+#touch-btn-cam { grid-area: cam; height: var(--tc-small); }
+#touch-btn-gear { grid-area: gear; height: var(--tc-small); }
+#touch-btn-boost { grid-area: boost; height: var(--tc-big); }
+#touch-btn-brake { grid-area: brake; height: var(--tc-big); }
+#touch-controls .touch-big { font-size: 13px; font-weight: 600; }
+#touch-controls .icon-btn.held { color: var(--ui-text); border-color: var(--ui-nav); box-shadow: inset 0 0 0 1px var(--ui-nav); }
+.touch-throttle {
+  position: relative; width: 56px; height: var(--tc-h); flex: none; pointer-events: auto; touch-action: none; cursor: ns-resize;
+  border: 1px solid var(--ui-rule-strong); border-radius: var(--r-1); background: var(--ui-panel-dense);
+}
+.touch-throttle .tt-label { position: absolute; top: 4px; left: 0; right: 0; text-align: center; font-size: 11px; letter-spacing: var(--tr-label); color: var(--ui-text-2); }
+.touch-throttle .tt-zero { position: absolute; left: 6px; right: 6px; bottom: 20%; border-top: 1px dashed var(--ui-text-2); }
+.touch-throttle .tt-fill { position: absolute; left: 22px; width: 10px; bottom: 20%; height: 0; background: var(--ui-nav); }
+.touch-throttle .tt-fill.rev { background: var(--ui-caution); }
+.touch-throttle .tt-thumb { position: absolute; left: 4px; right: 4px; height: 28px; bottom: calc(20% - 14px); border: 1.5px solid var(--ui-text); border-radius: var(--r-1); background: rgba(8, 11, 15, 0.6); }
+.touch-throttle .tt-val { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-family: var(--font-mono); font-size: 11px; color: var(--ui-text); }
+/* short landscape phones: smaller stick and buttons so the HUD blocks keep their space */
+@media (max-height: 500px) {
+  #touch-controls { --tc-big: 56px; --tc-small: 44px; }
+  #touch-controls .virtual-stick-zone { width: 116px; height: 116px; }
+  #touch-controls .virtual-stick-nub { top: 33px; left: 33px; }
+  .touch-throttle { width: 52px; }
+}
+/* the old cluster opacity rule fought the held state */
+.touch-action-cluster:active, .touch-action-cluster:focus-within { opacity: 1; }
+
+/* HUD pieces that shared the bottom corners with the touch controls move clear of them */
+html.touch-ui[data-mode="flight"] .flight-center-bottom { bottom: calc(var(--tc-h, 168px) + 24px); }
+html.touch-ui[data-mode="flight"] #btn-cycle-camera,
+html.touch-ui[data-mode="flight"] #btn-engage-hyperdrive { display: none; }
+html.touch-ui[data-mode="flight"] .hud-sys { left: auto; right: max(var(--edge), env(safe-area-inset-right)); bottom: auto; top: 56px; width: 170px; }
+html.touch-ui[data-mode="flight"] .hud-simpanel { left: max(var(--edge), env(safe-area-inset-left)); right: auto; bottom: auto; top: 120px; width: 184px; }
+html.touch-ui[data-mode="flight"] .flight-hud-left { bottom: calc(var(--tc-h, 168px) + 40px); }
+@media (max-height: 500px) {
+  /* landscape phone: the bottom button bar sits between the stick and the right cluster */
+  html.touch-ui[data-mode="flight"] .flight-center-bottom { bottom: max(12px, env(safe-area-inset-bottom)); }
+  html.touch-ui[data-mode="flight"] .hud-simpanel { top: 52px; left: auto; right: calc(max(var(--edge), env(safe-area-inset-right)) + 178px); width: 176px; }
+  html.touch-ui[data-mode="flight"] .hud-ctx-col, html.touch-ui[data-mode="flight"] .hud-cruise { top: 52px; left: max(var(--edge), env(safe-area-inset-left)); }
+  html.touch-ui[data-mode="flight"] .hud-warn { top: calc(50% + 24px); }
+}
+@media (max-width: 600px) {
+  html.touch-ui[data-mode="flight"] .hud-sys { top: 160px; left: max(var(--edge), env(safe-area-inset-left)); right: auto; width: 160px; }
+  html.touch-ui[data-mode="flight"] .hud-simpanel { top: 232px; }
+  html.touch-ui[data-mode="flight"] body #ms-comms { bottom: calc(var(--tc-h, 168px) + 80px); }
+}
+
+/* ---- safe areas (notches, home indicator) */
+.top-bar { padding-left: max(var(--edge), env(safe-area-inset-left)); padding-right: max(var(--edge), env(safe-area-inset-right)); }
+@media (max-width: 900px), (max-height: 560px) {
+  .top-bar { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .workspace-area { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+
+/* ---- hangar: the camera bar and launch row stay between the side panels (they ran under the configurator at 1366) */
+@media (min-width: 901px) and (min-height: 561px) {
+  .hangar-center-bottom { max-width: calc(100vw - 2 * var(--edge) - 320px - 340px - 2 * var(--sp-3)); }
+  .camera-bar { flex-wrap: wrap; justify-content: center; }
+}
+@media (min-width: 901px) and (max-width: 1100px) and (min-height: 561px) {
+  .hangar-center-bottom { max-width: calc(100vw - 2 * var(--edge) - 280px - 300px - 2 * var(--sp-3)); }
+}
+
+/* ---- mission comms never sits on the navigation panel (both used the top-right band) */
+@media (min-width: 601px) and (max-height: 760px) {
+  html.nav-open body #ms-comms { right: auto; left: max(var(--edge), env(safe-area-inset-left)); top: auto; bottom: 72px; width: min(330px, calc(100vw - 420px)); }
+}
+@media (min-width: 761px) {
+  html.nav-open body #ms-comms { left: calc((100vw - 380px) / 2); width: min(560px, calc(100vw - 440px)); transform: translateX(-50%); }
+}
+@media (min-width: 601px) and (max-height: 500px) {
+  html.nav-open body #ms-comms { left: max(12px, env(safe-area-inset-left)); right: auto; transform: none; top: 64px; bottom: auto; width: calc(100vw - 400px); max-width: 360px; }
+}
+@media (max-width: 600px) {
+  /* portrait: the navigation panel fills the top half; comms keep the band above the bottom controls */
+  html.nav-open body #nav-panel { max-height: calc(50vh - 60px); overflow: auto; }
+}
+
+/* ---- docking panel: same look as the landing panel */
+#hud-dock .hud-ph span { color: var(--ui-nav); }
+
+/* ---- settings > controls */
+.settings-box { width: min(760px, 100%); }
+.settings-controls { grid-column: 1 / -1; }
+.set-note { font-size: var(--fs-label); color: var(--ui-text-2); line-height: 1.45; }
+.kb-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.icon-btn.small { min-height: 32px; padding: 2px 10px; font-size: var(--fs-label); }
+.kb-status { min-height: 20px; font-size: var(--fs-body); color: var(--ui-text); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.kb-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--sp-5); }
+.kb-group { grid-column: 1 / -1; margin-top: var(--sp-3); font-size: var(--fs-label); letter-spacing: var(--tr-label); color: var(--ui-nav); }
+.kb-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 3px 0; border-bottom: 1px solid var(--ui-rule); font-size: var(--fs-body); color: var(--ui-text-2); }
+.kb-label { display: flex; flex-direction: column; min-width: 0; }
+.kb-warn { font-size: var(--fs-label); color: var(--ui-caution); letter-spacing: var(--tr-label); }
+.kb-slots { display: flex; gap: 4px; flex: none; }
+.kb-key {
+  min-width: 64px; min-height: 32px; padding: 2px 8px; font-family: var(--font-mono); font-size: var(--fs-label); color: var(--ui-text);
+  background: transparent; border: 1px solid var(--ui-rule-strong); border-radius: var(--r-1); cursor: pointer;
+}
+.kb-key:hover { background: var(--ui-raised); }
+.kb-key.empty { color: var(--ui-text-2); border-style: dashed; }
+.kb-key.waiting { border-color: var(--ui-caution); color: var(--ui-caution); }
+@media (pointer: coarse) { .kb-key { min-height: var(--touch); } }
+@media (max-width: 600px) { .kb-list { grid-template-columns: 1fr; } }
+
+/* ---- generated flight manual */
+.keybind-group { grid-column: 1 / -1; margin-top: var(--sp-3); font-size: var(--fs-label); letter-spacing: var(--tr-label); color: var(--ui-nav); }
+.keybind-item.unbound .kbd { color: var(--ui-caution); border-color: var(--ui-caution); }
+#help-modal .modal-box { width: min(760px, 100%); }
+
+/* ---- ship systems: career power pips (one control path, panels.js) */
+.pwr-list { display: flex; flex-direction: column; gap: var(--sp-2); }
+.pwr-row { display: grid; grid-template-columns: 1fr auto auto auto; grid-template-areas: "name minus pips plus" "eff eff eff eff"; align-items: center; gap: 4px var(--sp-2); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--ui-rule); }
+.pwr-name { grid-area: name; font-size: var(--fs-label); letter-spacing: var(--tr-label); color: var(--ui-text); }
+.pwr-name kbd { margin-left: 6px; }
+.pwr-row [data-dir="-1"] { grid-area: minus; }
+.pwr-row [data-dir="1"] { grid-area: plus; }
+.pwr-btn { min-width: var(--touch); min-height: 36px; font-size: 16px; padding: 0; }
+.pwr-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.pwr-pips { grid-area: pips; display: inline-flex; align-items: center; gap: 3px; }
+.pwr-pips b, .pwr-pips s { width: 14px; height: 14px; border: 1.5px solid var(--ui-nav); }
+.pwr-pips b { background: var(--ui-nav); }
+.pwr-pips em { font-style: normal; font-family: var(--font-mono); font-size: var(--fs-label); color: var(--ui-text-2); margin-left: 6px; min-width: 2.5em; }
+.pwr-eff { grid-area: eff; font-family: var(--font-mono); font-size: var(--fs-label); color: var(--ui-text-2); }
+#sys-power #btn-balance-power { align-self: flex-start; margin-top: var(--sp-1); }
+
+/* ================================================================== Layout pass 2
+   Checked with (pairwise bounding boxes of every HUD block, touch control, comms box,
+   navigation panel and career strip) at 1440x900, 1920x1080, 1366x768, 844x390 and 390x844, nav panel open and shut. */
+:root { --nav-w: 356px; } /* nav.js: 340 px wide + 8 px padding each side */
+html body #ms-comms .w { font-size: 11px; }
+html body #ms-comms .w small, html body #ms-comms .sk { font-size: 11px; color: var(--ui-text-2); }
+
+/* ---- desktop: comms stays between the left instrument stack and the contextual column */
+@media (min-width: 701px) and (min-height: 761px) {
+  html body #ms-comms { width: min(620px, calc(2 * clamp(120px, 18vw, 260px) - 24px)); }
+}
+/* ---- desktop with the navigation panel open: everything on the right moves left of it */
+@media (min-width: 901px) and (min-height: 501px) {
+  html.nav-open body #cr-strip { right: calc(var(--edge) + var(--nav-w) + 12px); }
+  html.nav-open[data-mode="flight"] .hud-right {
+    left: max(calc(50% + 96px), min(calc(50% + clamp(120px, 18vw, 260px)), calc(100% - var(--edge) - var(--nav-w) - 12px - 140px)));
+  }
+  html.nav-open[data-mode="flight"] .hud-ctx-col {
+    left: max(calc(50% + 96px), min(calc(50% + clamp(120px, 18vw, 260px)), calc(100% - var(--edge) - var(--nav-w) - 12px - 212px)));
+  }
+  html.touch-ui.nav-open body #nav-panel { max-height: calc(100vh - 64px - 208px); }
+}
+@media (min-width: 761px) and (min-height: 761px) {
+  html.nav-open body #ms-comms { left: calc((100vw - var(--nav-w) - 24px) / 2); width: min(560px, calc(100vw - var(--nav-w) - 24px - 560px)); }
+}
+
+/* ---- landscape phones (short screens), nav shut: four bands that never touch
+   top-left contextual panel | top-centre comms | top-right SIM, SYS and the career pips | centre speed/altitude
+   and warnings | bottom stick, button bar and right cluster */
+@media (max-height: 500px) and (min-width: 601px) {
+  .hud-block { top: calc(50% + 40px); }
+  .hud-left { right: calc(50% + 96px); }
+  .hud-right { left: calc(50% + 96px); }
+  html body #ms-comms { top: 52px; left: max(192px, calc(env(safe-area-inset-left) + 180px)); transform: none; width: calc(100vw - 192px - 378px); max-width: 420px; }
+  html:not([data-hud-mode="SIMULATION"]) body #ms-comms { width: calc(100vw - 192px - 202px); }
+  html body #cr-strip { top: 120px; right: max(12px, env(safe-area-inset-right)); width: 170px; padding: 3px; gap: 3px; }
+  html body #cr-strip .cr-svc-row .cr-btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  html body #cr-strip .cr-gauges, html body #cr-strip .cr-comps, html body #cr-strip .cr-run { display: none; }
+  html[data-hud-mode="SIMULATION"] body .hud-simpanel { top: 52px; }
+}
+
+/* ---- portrait phones, nav shut */
+@media (max-width: 600px) {
+  html body .hud-sys, html.touch-ui[data-mode="flight"] .hud-sys { top: 168px; }
+  html body .hud-simpanel, html.touch-ui[data-mode="flight"] .hud-simpanel { top: 240px; }
+  .hud-warn { top: calc(50% + 16px); }
+  /* one row under the instrument columns: power pips, then the services button when docked */
+  html body #cr-strip { top: 372px; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); width: auto; padding: 4px; flex-direction: row; align-items: stretch; }
+  html body #cr-strip .cr-pips { flex: 1 1 60%; }
+  html body #cr-strip .cr-svc-row { flex: 1 1 40%; display: flex; }
+  html body #cr-strip .cr-svc-row:empty { display: none; }
+  html body #cr-strip .cr-svc-row .cr-btn { font-size: 12px; line-height: 1.2; }
+  html body #cr-strip .cr-gauges, html body #cr-strip .cr-comps, html body #cr-strip .cr-run { display: none; }
+}
+
+/* ---- phones with the navigation panel open: the panel is a planning sheet. It covers the instrument area, so those
+   blocks hide while it is open (they come back when it closes); warnings, comms and the touch controls stay visible
+   and are never covered. */
+@media (max-height: 500px) and (min-width: 601px) {
+  html.nav-open body #nav-panel {
+    top: 52px; bottom: max(12px, env(safe-area-inset-bottom)); max-height: none; width: auto;
+    left: calc(max(12px, env(safe-area-inset-left)) + 182px); right: calc(max(12px, env(safe-area-inset-right)) + 194px);
+  }
+  html.nav-open[data-mode="flight"] .hud-warn { top: 52px; left: max(12px, env(safe-area-inset-left)); transform: none; align-items: flex-start; }
+  html.nav-open body #ms-comms { top: 52px; left: auto; right: max(12px, env(safe-area-inset-right)); width: 182px; max-height: 156px; transform: none; }
+}
+@media (max-width: 600px) {
+  html.nav-open body #nav-panel { top: 56px; bottom: auto; left: 8px; right: 8px; width: auto; max-height: calc(50vh - 48px); overflow: auto; }
+}
+@media (max-height: 500px), (max-width: 600px) {
+  html.nav-open[data-mode="flight"] .hud-block, html.nav-open[data-mode="flight"] .hud-sys, html.nav-open[data-mode="flight"] .hud-simpanel,
+  html.nav-open[data-mode="flight"] .hud-ctx-col, html.nav-open[data-mode="flight"] .hud-cruise, html.nav-open body #cr-strip,
+  html.nav-open body #ms-track { display: none !important; }
+}
+@media (max-height: 500px) and (min-width: 601px) {
+  html.nav-open[data-mode="flight"] .flight-center-bottom { display: none; }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "stellaris",
+  "version": "2.0.0",
+  "description": "A space flight simulator in the browser, with Newtonian physics, a story campaign and a custom WebGL renderer",
+  "license": "MIT",
+  "homepage": "https://stellaris.pranaybathini.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pranaybathini/stellaris.git"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "preview": "next start --port 4173",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "perf": "node scripts/perf.mjs",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "vitest": "^5.1.2"
+  }
+}

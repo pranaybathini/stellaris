@@ -1,0 +1,110 @@
+/* Flagship journey (Azure Approach): objective strip, radio transcript, toasts, failure card, debrief, hangar entry.
+   Uses the HUD tokens from game.css (--ui-*), so colour-blind palettes and the UI scale carry over. */
+
+.jr { position: fixed; inset: 0; pointer-events: none; z-index: 40; font-family: var(--font-text, system-ui, sans-serif); color: var(--ui-text, #E6EBEF); }
+.jr[hidden] { display: none; }
+.jr button { pointer-events: auto; }
+
+/* objective strip: calm, top right under the menu button, above the altitude column (the left side holds the speed tape) */
+.jr-strip {
+  position: absolute; right: 16px; top: calc(52px * var(--ui-scale, 1)); width: min(300px, 31vw); max-height: calc(40vh - 56px); overflow: hidden;
+  padding: 10px 12px; background: var(--ui-panel, rgba(8, 11, 15, 0.55)); border-left: 2px solid var(--ui-nav-line, rgba(98, 210, 227, 0.55));
+  font-size: calc(13px * var(--ui-scale, 1)); line-height: 1.35;
+}
+.jr-head { display: flex; gap: 8px; align-items: baseline; font-family: var(--font-display, sans-serif); letter-spacing: 0.04em; }
+.jr-step { color: var(--ui-text-3, #6B7885); font-family: var(--font-mono, monospace); font-size: 0.85em; }
+.jr-title { flex: 1; font-size: 1.15em; text-transform: uppercase; }
+.jr-clock { color: var(--ui-text-2, #A3AEB9); font-family: var(--font-mono, monospace); font-size: 0.85em; white-space: pre; }
+.jr-obj { list-style: none; margin: 6px 0 0; padding: 0; }
+.jr-obj li { display: flex; gap: 7px; align-items: baseline; color: var(--ui-text-2, #A3AEB9); padding: 1px 0; }
+.jr-obj li.next { color: var(--ui-text, #E6EBEF); }
+.jr-obj li.done { color: var(--ui-text-3, #6B7885); }
+.jr-obj li.done .jr-tick { color: var(--ui-safe, #57D18A); }
+.jr-tick { width: 1em; flex: none; text-align: center; }
+.jr-text { flex: 1; }
+.jr-val { font-family: var(--font-mono, monospace); font-size: 0.85em; color: var(--ui-nav, #62D2E3); white-space: nowrap; }
+.jr-keys { margin-top: 6px; font-size: 0.78em; color: var(--ui-text-3, #6B7885); font-family: var(--font-mono, monospace); }
+
+/* radio transcript: bottom left, fades old lines */
+.jr-radio { position: absolute; left: 16px; bottom: calc(80px * var(--ui-scale, 1)); width: min(300px, 31vw); display: flex; flex-direction: column; gap: 4px; }
+.jr-line { margin: 0; padding: 5px 9px; background: var(--ui-panel, rgba(8, 11, 15, 0.55)); font-size: calc(12.5px * var(--ui-scale, 1)); line-height: 1.35; transition: opacity 1.2s ease; }
+.jr-line b { color: var(--ui-nav, #62D2E3); font-weight: 600; margin-right: 2px; }
+.jr-line.old { opacity: 0.45; }
+
+/* toasts: top centre under the heading tape */
+.jr-toasts { position: absolute; top: calc(12vh + 40px * var(--ui-scale, 1)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.jr-toast { padding: 6px 14px; background: var(--ui-panel-dense, rgba(8, 11, 15, 0.82)); border: 1px solid var(--ui-rule-strong, rgba(230, 235, 239, 0.28)); font-size: calc(13px * var(--ui-scale, 1)); transition: opacity 0.5s ease, transform 0.5s ease; }
+.jr-toast.checkpoint { border-color: var(--ui-nav-line, rgba(98, 210, 227, 0.55)); color: var(--ui-nav, #62D2E3); font-family: var(--font-display, sans-serif); letter-spacing: 0.06em; text-transform: uppercase; }
+.jr-toast.safe { border-color: var(--ui-safe, #57D18A); }
+.jr-toast.caution { border-color: var(--ui-caution, #F2B544); color: var(--ui-caution, #F2B544); }
+.jr-toast.danger { border-color: var(--ui-danger, #FF6A5C); color: var(--ui-danger, #FF6A5C); font-weight: 600; }
+.jr-toast.out { opacity: 0; transform: translateY(-6px); }
+
+/* failure card */
+.jr-fail { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); pointer-events: auto; width: min(440px, 90vw); padding: 16px 18px; background: var(--ui-panel-dense, rgba(8, 11, 15, 0.82)); border: 1px solid var(--ui-danger, #FF6A5C); text-align: center; }
+.jr-fail h3 { margin: 0 0 6px; font-family: var(--font-display, sans-serif); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ui-danger, #FF6A5C); }
+.jr-fail p { margin: 0 0 12px; color: var(--ui-text-2, #A3AEB9); }
+.jr-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+/* debrief */
+.jr-debrief { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); pointer-events: auto; }
+.jr-debrief[hidden] { display: none; }
+.jr-card { width: min(560px, 94vw); max-height: 92vh; overflow: auto; padding: 18px 20px; background: var(--ui-panel-solid, #0A0E13); border: 1px solid var(--ui-rule-strong, rgba(230, 235, 239, 0.28)); }
+.jr-kicker { font-family: var(--font-display, sans-serif); text-transform: uppercase; letter-spacing: 0.1em; color: var(--ui-text-3, #6B7885); font-size: 13px; }
+.jr-gradeRow { display: flex; gap: 16px; align-items: center; margin: 8px 0 12px; }
+.jr-grade { font-family: var(--font-display, sans-serif); font-size: 64px; line-height: 1; width: 72px; text-align: center; color: var(--ui-nav, #62D2E3); }
+.jr-grade.g-S, .jr-grade.g-A { color: var(--ui-safe, #57D18A); }
+.jr-grade.g-D, .jr-grade.g-F { color: var(--ui-danger, #FF6A5C); }
+.jr-sum { color: var(--ui-text-2, #A3AEB9); font-size: 13px; font-family: var(--font-mono, monospace); }
+.jr-big { color: var(--ui-text, #E6EBEF); font-family: var(--font-text, sans-serif); font-size: 16px; margin-bottom: 3px; }
+.jr-notes { color: var(--ui-caution, #F2B544); margin-top: 3px; }
+.jr-metrics { display: grid; gap: 5px; margin-bottom: 10px; }
+.jr-metric { display: grid; grid-template-columns: 9em 6em 1fr; gap: 8px; align-items: center; font-size: 13px; }
+.jr-metric b { font-family: var(--font-mono, monospace); font-weight: 500; }
+.jr-bar { height: 4px; background: var(--ui-rule, rgba(230, 235, 239, 0.14)); }
+.jr-bar i { display: block; height: 100%; width: calc(var(--q, 0) * 100%); background: var(--ui-nav, #62D2E3); }
+.jr-gates { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; font-family: var(--font-mono, monospace); font-size: 12px; }
+.jr-gates span { padding: 2px 6px; border: 1px solid var(--ui-rule, rgba(230, 235, 239, 0.14)); }
+.jr-gates .hit { color: var(--ui-safe, #57D18A); }
+.jr-gates .miss { color: var(--ui-caution, #F2B544); }
+.jr-pay { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
+.jr-pay td { padding: 3px 0; border-bottom: 1px solid var(--ui-rule, rgba(230, 235, 239, 0.14)); }
+.jr-pay td:nth-child(n+2) { text-align: right; font-family: var(--font-mono, monospace); white-space: nowrap; padding-left: 10px; }
+.jr-pay .tot td { color: var(--ui-text, #E6EBEF); font-weight: 600; border-bottom: none; }
+.jr-paid { font-size: 12px; color: var(--ui-text-3, #6B7885); margin-bottom: 12px; }
+/* the buttons stay in view on short screens while the card scrolls under them */
+.jr-debrief .jr-row { position: sticky; bottom: -18px; margin: 0 -20px -18px; padding: 10px 20px 18px; background: var(--ui-panel-solid, #0A0E13); }
+
+/* hangar entry */
+.jr-entry { display: flex; flex-direction: column; gap: 4px; margin-top: var(--sp-2, 8px); }
+.jr-entry-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; }
+.jr-entry-k { font-size: 0.72em; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.8; }
+.jr-entry-t { font-size: 1.05em; }
+.jr-entry-s { font-size: 12px; color: var(--ui-text-2, #A3AEB9); }
+
+/* HUD modes: cinematic keeps only the next objective; simulation shows everything (the default already does) */
+:root[data-hud-mode="CINEMATIC"] .jr-strip { background: transparent; border-left-color: transparent; }
+:root[data-hud-mode="CINEMATIC"] .jr-obj li:not(.next), :root[data-hud-mode="CINEMATIC"] .jr-keys, :root[data-hud-mode="CINEMATIC"] .jr-step { display: none; }
+body.photo-mode .jr-strip, body.photo-mode .jr-radio, body.photo-mode .jr-toasts { display: none; }
+
+/* reduced motion: no fades or slides */
+:root.reduced-motion .jr-line, :root.reduced-motion .jr-toast { transition: none; }
+@media (prefers-reduced-motion: reduce) { .jr-line, .jr-toast { transition: none; } }
+
+@media (max-width: 700px), (max-height: 420px) {
+  /* small screens: the strip shows only the next objective and the transcript only the newest line */
+  .jr-strip { right: 8px; top: 58px; width: 44vw; padding: 5px 8px; font-size: 11px; }
+  .jr-obj li:not(.next), .jr-keys { display: none; }
+  .jr-radio { left: 8px; bottom: 92px; width: 46vw; }
+  .jr-line { font-size: 11px; padding: 3px 6px; }
+  .jr-line:not(:last-child) { display: none; }
+  .jr-toasts { top: 30vh; }
+  .jr-card { padding: 10px 12px; max-height: 96vh; }
+  .jr-debrief .jr-row { bottom: -10px; margin: 0 -12px -10px; padding: 8px 12px 10px; }
+  .jr-pay td { padding: 2px 0; }
+  .jr-gradeRow { margin: 4px 0 6px; }
+  .jr-grade { font-size: 44px; width: 52px; }
+  .jr-metrics { grid-template-columns: 1fr 1fr; column-gap: 14px; }
+  .jr-metric { grid-template-columns: 8em 4.5em; }
+  .jr-metric .jr-bar { display: none; }
+}
