@@ -1819,7 +1819,8 @@
 
     // ------------------------------------------------------------- offers, briefing, failure, choice, log, crawl
     function updateOffers(dt) {
-      if (run.m || !flying() || state.hsStage !== 0 || anyModal()) return;
+      // the Azure Approach is its own flight: no job offers or prologue while it runs
+      if (run.m || !flying() || state.hsStage !== 0 || anyModal() || (S.journey && S.journey.active)) return;
       if (!progress.data.seenCrawl) { showCrawl(false); return; }
       run.offerT -= dt;
       if (run.offerT > 0) return;
@@ -2053,7 +2054,7 @@
     S.hooks.update.push((dt) => {
       syncWorld(false);
       updateHangarGuide();
-      document.documentElement.classList.toggle('ms-training', !!(run.m && run.m.id === 'm1'));
+      document.documentElement.classList.toggle('ms-training', !!(run.m && run.m.id === 'm1') || !!(S.journey && S.journey.active));
       if (!live.group) return;
       const paused = !flying();
       updateComms(paused && state.mode !== 'galaxy' ? 0 : dt);
